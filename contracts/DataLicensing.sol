@@ -33,11 +33,25 @@ contract DataLicensing {
         uint256 createdAt;
     }
 
+    struct License {
+        uint256 id;
+        uint256 dataAssetId;
+        address recipient;
+        Purpose purpose;
+        uint256 expiresAt;
+        bool accepted;
+        bool revoked;
+        uint256 createdAt;
+    }
+
     uint256 public nextDataAssetId = 1;
     mapping(uint256 => DataAsset) public dataAssets;
 
     uint256 public nextRequestId = 1;
     mapping(uint256 => LicenseRequest) public licenseRequests;
+
+    uint256 public nextLicenseId = 1;
+    mapping(uint256 => License) public licenses;
 
     event DataAssetRegistered(
         uint256 indexed id,
@@ -52,6 +66,20 @@ contract DataLicensing {
         address indexed requester,
         Purpose purpose,
         uint256 requestedDuration
+    );
+
+    event LicenseRequestReviewed(
+        uint256 indexed requestId,
+        RequestStatus status
+    );
+
+    event LicenseGranted(
+        uint256 indexed licenseId,
+        uint256 indexed requestId,
+        uint256 indexed dataAssetId,
+        address recipient,
+        Purpose purpose,
+        uint256 expiresAt
     );
 
     function registerDataAsset(
@@ -118,5 +146,71 @@ contract DataLicensing {
         );
 
         return requestId;
+    }
+
+    function reviewLicenseRequest(
+        uint256 requestId,
+        bool approve
+    ) external {
+        LicenseRequest storage request = licenseRequests[requestId];
+
+        require(
+            request.requester != address(0),
+            "License request does not exist"
+        );
+
+        require(
+            request.status == RequestStatus.PENDING,
+            "License request already reviewed"
+        );
+
+        DataAsset storage dataAsset = dataAssets[request.dataAssetId];
+
+        require(
+            dataAsset.owner == msg.sender,
+            "Only the data owner can review this request"
+        );
+
+        if (!approve) {
+            request.status = RequestStatus.REJECTED;
+
+            emit LicenseRequestReviewed(
+                requestId,
+                RequestStatus.REJECTED
+            );
+
+            return;
+        }
+
+        request.status = RequestStatus.APPROVED;
+
+        uint256 licenseId = nextLicenseId;
+
+        licenses[licenseId] = License({
+            id: licenseId,
+            dataAssetId: request.dataAssetId,
+            recipient: request.requester,
+            purpose: request.purpose,
+            expiresAt: block.timestamp + request.requestedDuration,
+            accepted: false,
+            revoked: false,
+            createdAt: block.timestamp
+        });
+
+        nextLicenseId++;
+
+        emit LicenseRequestReviewed(
+            requestId,
+            RequestStatus.APPROVED
+        );
+
+        emit LicenseGranted(
+            licenseId,
+            requestId,
+            request.dataAssetId,
+            request.requester,
+            request.purpose,
+            licenses[licenseId].expiresAt
+        );
     }
 }

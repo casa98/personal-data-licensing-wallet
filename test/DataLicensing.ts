@@ -108,4 +108,162 @@ describe("DataLicensing", async function () {
       )
     );
   });
+
+  it("should allow the data owner to approve a license request", async function () {
+    const [owner, requester] = await viem.getWalletClients();
+  
+    const dataLicensing = await viem.deployContract("DataLicensing");
+  
+    const dataHash =
+      "0x1111111111111111111111111111111111111111111111111111111111111111";
+  
+    await dataLicensing.write.registerDataAsset([
+      dataHash,
+      "Health and fitness",
+    ]);
+  
+    const requestedDuration = 30n * 24n * 60n * 60n;
+  
+    await dataLicensing.write.requestLicense(
+      [1n, 0, requestedDuration],
+      {
+        account: requester.account,
+      }
+    );
+  
+    await dataLicensing.write.reviewLicenseRequest(
+      [1n, true],
+      {
+        account: owner.account,
+      }
+    );
+  
+    const request = await dataLicensing.read.licenseRequests([1n]);
+    const license = await dataLicensing.read.licenses([1n]);
+  
+    // RequestStatus.APPROVED
+    assert.equal(request[5], 1);
+  
+    assert.equal(license[0], 1n);
+    assert.equal(license[1], 1n);
+  
+    assert.equal(
+      license[2].toLowerCase(),
+      requester.account.address.toLowerCase()
+    );
+  
+    assert.equal(license[3], 0);
+    assert.equal(license[5], false);
+    assert.equal(license[6], false);
+  });
+
+  it("should allow the data owner to reject a license request", async function () {
+    const [owner, requester] = await viem.getWalletClients();
+  
+    const dataLicensing = await viem.deployContract("DataLicensing");
+  
+    const dataHash =
+      "0x1111111111111111111111111111111111111111111111111111111111111111";
+  
+    await dataLicensing.write.registerDataAsset([
+      dataHash,
+      "Health and fitness",
+    ]);
+  
+    const requestedDuration = 30n * 24n * 60n * 60n;
+  
+    await dataLicensing.write.requestLicense(
+      [1n, 0, requestedDuration],
+      {
+        account: requester.account,
+      }
+    );
+  
+    await dataLicensing.write.reviewLicenseRequest(
+      [1n, false],
+      {
+        account: owner.account,
+      }
+    );
+  
+    const request = await dataLicensing.read.licenseRequests([1n]);
+  
+    // RequestStatus.APPROVED
+    assert.equal(request[5], 2);
+
+    // Proves that No license was created
+    assert.equal(await dataLicensing.read.nextLicenseId(), 1n);
+  });
+
+  it("should reject review attempts from someone who is not the data owner", async function () {
+    const [, requester, randomUser] = await viem.getWalletClients();
+  
+    const dataLicensing = await viem.deployContract("DataLicensing");
+  
+    const dataHash =
+      "0x1111111111111111111111111111111111111111111111111111111111111111";
+  
+    await dataLicensing.write.registerDataAsset([
+      dataHash,
+      "Health and fitness",
+    ]);
+  
+    const requestedDuration = 30n * 24n * 60n * 60n;
+  
+    await dataLicensing.write.requestLicense(
+      [1n, 0, requestedDuration],
+      {
+        account: requester.account,
+      }
+    );
+  
+    await assert.rejects(
+      dataLicensing.write.reviewLicenseRequest(
+        [1n, true],
+        {
+          // Try to make the transaction using this account
+          account: randomUser.account,
+        }
+      )
+    );
+  });
+
+  it("should reject reviewing the same request twice", async function () {
+    const [owner, requester] = await viem.getWalletClients();
+  
+    const dataLicensing = await viem.deployContract("DataLicensing");
+  
+    const dataHash =
+      "0x1111111111111111111111111111111111111111111111111111111111111111";
+  
+    await dataLicensing.write.registerDataAsset([
+      dataHash,
+      "Health and fitness",
+    ]);
+  
+    const requestedDuration = 30n * 24n * 60n * 60n;
+  
+    await dataLicensing.write.requestLicense(
+      [1n, 0, requestedDuration],
+      {
+        account: requester.account,
+      }
+    );
+  
+    await dataLicensing.write.reviewLicenseRequest(
+      [1n, true],
+      {
+        account: owner.account,
+      }
+    );
+  
+    await assert.rejects(
+      dataLicensing.write.reviewLicenseRequest(
+        [1n, false],
+        {
+          account: owner.account,
+        }
+      )
+    );
+  });
 });
