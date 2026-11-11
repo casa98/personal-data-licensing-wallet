@@ -270,8 +270,6 @@ contract DataLicensing {
 
         DataAsset storage dataAsset = dataAssets[license.dataAssetId];
 
-
-
         require(
             dataAsset.owner == msg.sender,
             "Only the data owner can revoke this license"
@@ -287,6 +285,20 @@ contract DataLicensing {
         emit LicenseRevoked(
             licenseId,
             msg.sender
+        );
+    }
+
+    function isLicenseValid(uint256 licenseId) external view returns (bool) {
+        License storage license = licenses[licenseId];
+
+        if (license.recipient == address(0)) {
+            return false;
+        }
+
+        return (
+            license.accepted &&
+            !license.revoked &&
+            block.timestamp < license.expiresAt
         );
     }
 }

@@ -6,7 +6,7 @@ import { network } from "hardhat";
 describe("DataLicensing", async function () {
   const { viem } = await network.create();
 
-  it("Should register a data asset", async function () {
+  it("should register a data asset", async function () {
     const [carlos] = await viem.getWalletClients();
 
     const dataLicensing = await viem.deployContract("DataLicensing");
@@ -519,5 +519,88 @@ describe("DataLicensing", async function () {
         }
       )
     );
+  });
+
+  it("should return true for an accepted and active license", async function () {
+    const [owner, requester] = await viem.getWalletClients();
+  
+    const dataLicensing = await viem.deployContract("DataLicensing");
+  
+    const dataHash =
+      "0x1111111111111111111111111111111111111111111111111111111111111111";
+  
+    await dataLicensing.write.registerDataAsset([
+      dataHash,
+      "Health and fitness",
+    ]);
+  
+    const requestedDuration = 30n * 24n * 60n * 60n;
+  
+    await dataLicensing.write.requestLicense(
+      [1n, 0, requestedDuration],
+      {
+        account: requester.account,
+      }
+    );
+  
+    await dataLicensing.write.reviewLicenseRequest(
+      [1n, true],
+      {
+        account: owner.account,
+      }
+    );
+  
+    await dataLicensing.write.acceptLicense(
+      [1n],
+      {
+        account: requester.account,
+      }
+    );
+  
+    const isValid = await dataLicensing.read.isLicenseValid([1n]);
+  
+    assert.equal(isValid, true);
+  });
+
+  it("should return false for a license that has not been accepted", async function () {
+    const [owner, requester] = await viem.getWalletClients();
+  
+    const dataLicensing = await viem.deployContract("DataLicensing");
+  
+    const dataHash =
+      "0x1111111111111111111111111111111111111111111111111111111111111111";
+  
+    await dataLicensing.write.registerDataAsset([
+      dataHash,
+      "Health and fitness",
+    ]);
+  
+    const requestedDuration = 30n * 24n * 60n * 60n;
+  
+    await dataLicensing.write.requestLicense(
+      [1n, 0, requestedDuration],
+      {
+        account: requester.account,
+      }
+    );
+  
+    await dataLicensing.write.reviewLicenseRequest(
+      [1n, true],
+      {
+        account: owner.account,
+      }
+    );
+  
+    const isValid = await dataLicensing.read.isLicenseValid([1n]);
+  
+    assert.equal(isValid, false);
+  });
+
+  it("should return false for a non-existing license", async function () {
+    const dataLicensing = await viem.deployContract("DataLicensing");
+  
+    const isValid = await dataLicensing.read.isLicenseValid([999n]);
+  
+    assert.equal(isValid, false);
   });
 });
