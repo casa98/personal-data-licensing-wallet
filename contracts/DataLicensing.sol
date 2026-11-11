@@ -87,6 +87,11 @@ contract DataLicensing {
         address indexed recipient
     );
 
+    event LicenseRevoked(
+        uint256 indexed licenseId,
+        address indexed owner
+    );
+
     function registerDataAsset(
         bytes32 dataHash,
         string calldata category
@@ -250,6 +255,36 @@ contract DataLicensing {
         license.accepted = true;
 
         emit LicenseAccepted(
+            licenseId,
+            msg.sender
+        );
+    }
+
+    function revokeLicense(uint256 licenseId) external {
+        License storage license = licenses[licenseId];
+
+        require(
+            license.recipient != address(0),
+            "License does not exist"
+        );
+
+        DataAsset storage dataAsset = dataAssets[license.dataAssetId];
+
+
+
+        require(
+            dataAsset.owner == msg.sender,
+            "Only the data owner can revoke this license"
+        );
+
+        require(
+            !license.revoked,
+            "License already revoked"
+        );
+
+        license.revoked = true;
+
+        emit LicenseRevoked(
             licenseId,
             msg.sender
         );
