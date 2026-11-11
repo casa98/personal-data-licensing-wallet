@@ -82,6 +82,11 @@ contract DataLicensing {
         uint256 expiresAt
     );
 
+    event LicenseAccepted(
+        uint256 indexed licenseId,
+        address indexed recipient
+    );
+
     function registerDataAsset(
         bytes32 dataHash,
         string calldata category
@@ -211,6 +216,42 @@ contract DataLicensing {
             request.requester,
             request.purpose,
             licenses[licenseId].expiresAt
+        );
+    }
+
+    function acceptLicense(uint256 licenseId) external {
+        License storage license = licenses[licenseId];
+
+        require(
+            license.recipient != address(0),
+            "License does not exist"
+        );
+
+        require(
+            license.recipient == msg.sender,
+            "Only the intended recipient can accept this license"
+        );
+
+        require(
+            !license.accepted,
+            "License already accepted"
+        );
+
+        require(
+            !license.revoked,
+            "License has been revoked"
+        );
+
+        require(
+            block.timestamp < license.expiresAt,
+            "License has expired"
+        );
+
+        license.accepted = true;
+
+        emit LicenseAccepted(
+            licenseId,
+            msg.sender
         );
     }
 }

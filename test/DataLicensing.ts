@@ -266,4 +266,131 @@ describe("DataLicensing", async function () {
       )
     );
   });
+
+  it("should allow the intended recipient to accept the license", async function () {
+    const [owner, requester] = await viem.getWalletClients();
+  
+    const dataLicensing = await viem.deployContract("DataLicensing");
+  
+    const dataHash =
+      "0x1111111111111111111111111111111111111111111111111111111111111111";
+  
+    await dataLicensing.write.registerDataAsset([
+      dataHash,
+      "Health and fitness",
+    ]);
+  
+    const requestedDuration = 30n * 24n * 60n * 60n;
+  
+    await dataLicensing.write.requestLicense(
+      [1n, 0, requestedDuration],
+      {
+        account: requester.account,
+      }
+    );
+  
+    await dataLicensing.write.reviewLicenseRequest(
+      [1n, true],
+      {
+        account: owner.account,
+      }
+    );
+  
+    await dataLicensing.write.acceptLicense(
+      [1n],
+      {
+        account: requester.account,
+      }
+    );
+  
+    const license = await dataLicensing.read.licenses([1n]);
+  
+    // license[5] corresponds to "accepted" bool property.
+    assert.equal(license[5], true);
+  });
+
+  it("should reject acceptance from someone who is not the intended recipient", async function () {
+    const [owner, requester, randomUser] = await viem.getWalletClients();
+  
+    const dataLicensing = await viem.deployContract("DataLicensing");
+  
+    const dataHash =
+      "0x1111111111111111111111111111111111111111111111111111111111111111";
+  
+    await dataLicensing.write.registerDataAsset([
+      dataHash,
+      "Health and fitness",
+    ]);
+  
+    const requestedDuration = 30n * 24n * 60n * 60n;
+  
+    await dataLicensing.write.requestLicense(
+      [1n, 0, requestedDuration],
+      {
+        account: requester.account,
+      }
+    );
+  
+    await dataLicensing.write.reviewLicenseRequest(
+      [1n, true],
+      {
+        account: owner.account,
+      }
+    );
+  
+    await assert.rejects(
+      dataLicensing.write.acceptLicense(
+        [1n],
+        {
+          account: randomUser.account,
+        }
+      )
+    );
+  });
+
+  it("should reject accepting the same license twice", async function () {
+    const [owner, requester] = await viem.getWalletClients();
+  
+    const dataLicensing = await viem.deployContract("DataLicensing");
+  
+    const dataHash =
+      "0x1111111111111111111111111111111111111111111111111111111111111111";
+  
+    await dataLicensing.write.registerDataAsset([
+      dataHash,
+      "Health and fitness",
+    ]);
+  
+    const requestedDuration = 30n * 24n * 60n * 60n;
+  
+    await dataLicensing.write.requestLicense(
+      [1n, 0, requestedDuration],
+      {
+        account: requester.account,
+      }
+    );
+  
+    await dataLicensing.write.reviewLicenseRequest(
+      [1n, true],
+      {
+        account: owner.account,
+      }
+    );
+  
+    await dataLicensing.write.acceptLicense(
+      [1n],
+      {
+        account: requester.account,
+      }
+    );
+  
+    await assert.rejects(
+      dataLicensing.write.acceptLicense(
+        [1n],
+        {
+          account: requester.account,
+        }
+      )
+    );
+  });
 });
