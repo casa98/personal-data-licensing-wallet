@@ -4,7 +4,7 @@ import { describe, it } from "node:test";
 import { network } from "hardhat";
 
 describe("DataLicensing", async function () {
-  const { viem } = await network.create();
+  const { viem, networkHelpers } = await network.create();
 
   it("should register a data asset", async function () {
     const [carlos] = await viem.getWalletClients();
@@ -600,6 +600,57 @@ describe("DataLicensing", async function () {
     const dataLicensing = await viem.deployContract("DataLicensing");
   
     const isValid = await dataLicensing.read.isLicenseValid([999n]);
+  
+    assert.equal(isValid, false);
+  });
+
+  it("should return false after a license expires", async function () {
+    const [owner, requester] = await viem.getWalletClients();
+  
+    const dataLicensing = await viem.deployContract("DataLicensing");
+  
+    const dataHash =
+      "0x1111111111111111111111111111111111111111111111111111111111111111";
+  
+    await dataLicensing.write.registerDataAsset([
+      dataHash,
+      "Health and fitness",
+    ]);
+  
+    const requestedDuration = 24n * 60n * 60n; // 1 day
+  
+    await dataLicensing.write.requestLicense(
+      [1n, 0, requestedDuration],
+      {
+        account: requester.account,
+      }
+    );
+  
+    await dataLicensing.write.reviewLicenseRequest(
+      [1n, true],
+      {
+        account: owner.account,
+      }
+    );
+  
+    await dataLicensing.write.acceptLicense(
+      [1n],
+      {
+        account: requester.account,
+      }
+    );
+  
+    let isValid = await dataLicensing.read.isLicenseValid([1n]);
+  
+    assert.equal(isValid, true);
+  
+    // .increase() mines a new block with its timestamp moved 
+    // forward by the number of seconds specified
+    await networkHelpers.time.increase(
+      requestedDuration + 1n
+    );
+  
+    isValid = await dataLicensing.read.isLicenseValid([1n]);
   
     assert.equal(isValid, false);
   });
