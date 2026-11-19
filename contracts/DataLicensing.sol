@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: UNLICENSED
 pragma solidity ^0.8.34;
 
-/// This class provides functionality to register a data set
+/// @title Personal Data Licensing
+/// @notice Registers references to off-chain personal data
+/// and manages license requests and licenses.
 contract DataLicensing {
     enum Purpose {
         RESEARCH,
@@ -96,6 +98,16 @@ contract DataLicensing {
         bytes32 dataHash,
         string calldata category
     ) external returns (uint256) {
+        require(
+            dataHash != bytes32(0),
+            "Data hash cannot be empty"
+        );
+
+        require(
+            bytes(category).length > 0,
+            "Category cannot be empty"
+        );
+
         uint256 dataAssetId = nextDataAssetId;
 
         dataAssets[dataAssetId] = DataAsset({
@@ -288,7 +300,10 @@ contract DataLicensing {
         );
     }
 
-    function isLicenseValid(uint256 licenseId) external view returns (bool) {
+    function isLicenseValid(
+        uint256 licenseId,
+        address recipient
+    ) external view returns (bool) {
         License storage license = licenses[licenseId];
 
         if (license.recipient == address(0)) {
@@ -296,6 +311,7 @@ contract DataLicensing {
         }
 
         return (
+            license.recipient == recipient &&
             license.accepted &&
             !license.revoked &&
             block.timestamp < license.expiresAt
