@@ -33,11 +33,11 @@ A typical workflow is:
 - Viem
 - Node.js
 
-A web frontend and wallet integration such as MetaMask will be added later.
+The Vite frontend reads Data Asset #1 from Sepolia and connects to MetaMask. See the [frontend setup guide](frontend/README.md).
 
 ## Current Implementation
 
-The current smart contract supports registration of data assets.
+The smart contract supports data asset registration, license requests and owner review, license acceptance and revocation, and license validity checks.
 
 A `DataAsset` contains:
 
@@ -51,7 +51,7 @@ The owner is automatically determined using `msg.sender`.
 
 Dataset registration also emits a `DataAssetRegistered` event.
 
-Automated tests verify that a data asset can be registered and that its information is correctly stored in the contract state.
+Automated tests cover asset registration, the license lifecycle, authorization, and expiry.
 
 ## Development
 
