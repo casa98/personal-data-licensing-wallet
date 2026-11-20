@@ -1,0 +1,49 @@
+{
+  "_format": "hh3-sol-build-info-1",
+  "id": "solc-0_8_34-bfe56a38e557ef4bc3eb92cb90071e617934c40d",
+  "solcVersion": "0.8.34",
+  "solcLongVersion": "0.8.34+commit.80d5c536",
+  "compilerType": "solc",
+  "toolVersions": {
+    "hardhat": "3.18.1"
+  },
+  "userSourceNameMap": {
+    "contracts/DataLicensing.sol": "project/contracts/DataLicensing.sol"
+  },
+  "input": {
+    "language": "Solidity",
+    "settings": {
+      "evmVersion": "osaka",
+      "optimizer": {
+        "enabled": true,
+        "runs": 200
+      },
+      "outputSelection": {
+        "*": {
+          "": [
+            "ast"
+          ],
+          "*": [
+            "abi",
+            "evm.bytecode.linkReferences",
+            "evm.bytecode.object",
+            "evm.bytecode.opcodes",
+            "evm.bytecode.sourceMap",
+            "evm.deployedBytecode.immutableReferences",
+            "evm.deployedBytecode.linkReferences",
+            "evm.deployedBytecode.object",
+            "evm.deployedBytecode.opcodes",
+            "evm.deployedBytecode.sourceMap",
+            "evm.methodIdentifiers"
+          ]
+        }
+      },
+      "remappings": []
+    },
+    "sources": {
+      "project/contracts/DataLicensing.sol": {
+        "content": "// SPDX-License-Identifier: UNLICENSED\npragma solidity ^0.8.34;\n\n/// @title Personal Data Licensing\n/// @notice Registers references to off-chain personal data\n/// and manages license requests and licenses.\ncontract DataLicensing {\n    enum Purpose {\n        RESEARCH,\n        EDUCATIONAL,\n        COMMERCIAL\n    }\n\n    enum RequestStatus {\n        PENDING,\n        APPROVED,\n        REJECTED\n    }\n\n    struct DataAsset {\n        uint256 id;\n        address owner;\n        bytes32 dataHash;\n        string category;\n        uint256 createdAt;\n    }\n\n    struct LicenseRequest {\n        uint256 id;\n        uint256 dataAssetId;\n        address requester;\n        Purpose purpose;\n        uint256 requestedDuration;\n        RequestStatus status;\n        uint256 createdAt;\n    }\n\n    struct License {\n        uint256 id;\n        uint256 dataAssetId;\n        address recipient;\n        Purpose purpose;\n        uint256 expiresAt;\n        bool accepted;\n        bool revoked;\n        uint256 createdAt;\n    }\n\n    uint256 public nextDataAssetId = 1;\n    mapping(uint256 => DataAsset) public dataAssets;\n\n    uint256 public nextRequestId = 1;\n    mapping(uint256 => LicenseRequest) public licenseRequests;\n\n    uint256 public nextLicenseId = 1;\n    mapping(uint256 => License) public licenses;\n\n    event DataAssetRegistered(\n        uint256 indexed id,\n        address indexed owner,\n        bytes32 dataHash,\n        string category\n    );\n\n    event LicenseRequested(\n        uint256 indexed requestId,\n        uint256 indexed dataAssetId,\n        address indexed requester,\n        Purpose purpose,\n        uint256 requestedDuration\n    );\n\n    event LicenseRequestReviewed(\n        uint256 indexed requestId,\n        RequestStatus status\n    );\n\n    event LicenseGranted(\n        uint256 indexed licenseId,\n        uint256 indexed requestId,\n        uint256 indexed dataAssetId,\n        address recipient,\n        Purpose purpose,\n        uint256 expiresAt\n    );\n\n    event LicenseAccepted(\n        uint256 indexed licenseId,\n        address indexed recipient\n    );\n\n    event LicenseRevoked(\n        uint256 indexed licenseId,\n        address indexed owner\n    );\n\n    function registerDataAsset(\n        bytes32 dataHash,\n        string calldata category\n    ) external returns (uint256) {\n        require(\n            dataHash != bytes32(0),\n            \"Data hash cannot be empty\"\n        );\n\n        require(\n            bytes(category).length > 0,\n            \"Category cannot be empty\"\n        );\n\n        uint256 dataAssetId = nextDataAssetId;\n\n        dataAssets[dataAssetId] = DataAsset({\n            id: dataAssetId,\n            owner: msg.sender,\n            dataHash: dataHash,\n            category: category,\n            createdAt: block.timestamp\n        });\n\n        nextDataAssetId++;\n\n        emit DataAssetRegistered(\n            dataAssetId,\n            msg.sender,\n            dataHash,\n            category\n        );\n\n        return dataAssetId;\n    }\n\n    function requestLicense(\n        uint256 dataAssetId,\n        Purpose purpose,\n        uint256 requestedDuration\n    ) external returns (uint256) {\n        require(\n            dataAssets[dataAssetId].owner != address(0),\n            \"Data asset does not exist\"\n        );\n\n        require(\n            requestedDuration > 0,\n            \"Duration must be greater than zero\"\n        );\n\n        uint256 requestId = nextRequestId;\n\n        licenseRequests[requestId] = LicenseRequest({\n            id: requestId,\n            dataAssetId: dataAssetId,\n            requester: msg.sender,\n            purpose: purpose,\n            requestedDuration: requestedDuration,\n            status: RequestStatus.PENDING,\n            createdAt: block.timestamp\n        });\n\n        nextRequestId++;\n\n        emit LicenseRequested(\n            requestId,\n            dataAssetId,\n            msg.sender,\n            purpose,\n            requestedDuration\n        );\n\n        return requestId;\n    }\n\n    function reviewLicenseRequest(\n        uint256 requestId,\n        bool approve\n    ) external {\n        LicenseRequest storage request = licenseRequests[requestId];\n\n        require(\n            request.requester != address(0),\n            \"License request does not exist\"\n        );\n\n        require(\n            request.status == RequestStatus.PENDING,\n            \"License request already reviewed\"\n        );\n\n        DataAsset storage dataAsset = dataAssets[request.dataAssetId];\n\n        require(\n            dataAsset.owner == msg.sender,\n            \"Only the data owner can review this request\"\n        );\n\n        if (!approve) {\n            request.status = RequestStatus.REJECTED;\n\n            emit LicenseRequestReviewed(\n                requestId,\n                RequestStatus.REJECTED\n            );\n\n            return;\n        }\n\n        request.status = RequestStatus.APPROVED;\n\n        uint256 licenseId = nextLicenseId;\n\n        licenses[licenseId] = License({\n            id: licenseId,\n            dataAssetId: request.dataAssetId,\n            recipient: request.requester,\n            purpose: request.purpose,\n            expiresAt: block.timestamp + request.requestedDuration,\n            accepted: false,\n            revoked: false,\n            createdAt: block.timestamp\n        });\n\n        nextLicenseId++;\n\n        emit LicenseRequestReviewed(\n            requestId,\n            RequestStatus.APPROVED\n        );\n\n        emit LicenseGranted(\n            licenseId,\n            requestId,\n            request.dataAssetId,\n            request.requester,\n            request.purpose,\n            licenses[licenseId].expiresAt\n        );\n    }\n\n    function acceptLicense(uint256 licenseId) external {\n        License storage license = licenses[licenseId];\n\n        require(\n            license.recipient != address(0),\n            \"License does not exist\"\n        );\n\n        require(\n            license.recipient == msg.sender,\n            \"Only the intended recipient can accept this license\"\n        );\n\n        require(\n            !license.accepted,\n            \"License already accepted\"\n        );\n\n        require(\n            !license.revoked,\n            \"License has been revoked\"\n        );\n\n        require(\n            block.timestamp < license.expiresAt,\n            \"License has expired\"\n        );\n\n        license.accepted = true;\n\n        emit LicenseAccepted(\n            licenseId,\n            msg.sender\n        );\n    }\n\n    function revokeLicense(uint256 licenseId) external {\n        License storage license = licenses[licenseId];\n\n        require(\n            license.recipient != address(0),\n            \"License does not exist\"\n        );\n\n        DataAsset storage dataAsset = dataAssets[license.dataAssetId];\n\n        require(\n            dataAsset.owner == msg.sender,\n            \"Only the data owner can revoke this license\"\n        );\n\n        require(\n            !license.revoked,\n            \"License already revoked\"\n        );\n\n        license.revoked = true;\n\n        emit LicenseRevoked(\n            licenseId,\n            msg.sender\n        );\n    }\n\n    function isLicenseValid(\n        uint256 licenseId,\n        address recipient\n    ) external view returns (bool) {\n        License storage license = licenses[licenseId];\n\n        if (license.recipient == address(0)) {\n            return false;\n        }\n\n        return (\n            license.recipient == recipient &&\n            license.accepted &&\n            !license.revoked &&\n            block.timestamp < license.expiresAt\n        );\n    }\n}"
+      }
+    }
+  }
+}
