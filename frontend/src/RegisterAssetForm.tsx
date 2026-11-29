@@ -1,18 +1,22 @@
 import { useState } from "react";
 import type { FormEvent } from "react";
 import type { Address, EIP1193Provider, Hash } from "viem";
+import { operationFeedback } from "./writeAvailability";
+import type { WriteBlock } from "./writeAvailability";
 import { sepolia } from "./blockchain/config";
 import { submitAssetRegistration } from "./blockchain/contractWrites";
 import type { RunTransaction } from "./hooks/useContractTransaction";
 
-export function RegisterAssetForm({ provider, address, chainId, blocked, run, onConfirmed }: {
+export function RegisterAssetForm({ provider, address, chainId, writeBlock, run, onConfirmed }: {
   provider?: EIP1193Provider;
   address?: Address;
   chainId?: number;
-  blocked: boolean;
+  writeBlock?: WriteBlock;
   run: RunTransaction;
   onConfirmed: () => void;
 }) {
+  const blocked = Boolean(writeBlock);
+  const feedback = operationFeedback(writeBlock, address, { type: "registerAsset" });
   const [category, setCategory] = useState("");
   const [dataHash, setDataHash] = useState("");
   const [error, setError] = useState<string>();
@@ -40,6 +44,7 @@ export function RegisterAssetForm({ provider, address, chainId, blocked, run, on
 
     setError(undefined);
     void run({
+      identifier: { type: "registerAsset" },
       account: address,
       operation: "Registering a data asset",
       successMessage: "Registration confirmed.",
@@ -60,7 +65,7 @@ export function RegisterAssetForm({ provider, address, chainId, blocked, run, on
       <p id="registration-help" className="subtle">
         Use a synthetic test hash and keep the dataset off-chain.
       </p>
-      {blocked && <p className="feedback"><a href="#transaction-feedback">View transaction feedback</a></p>}
+
       <form className="registration-form" onSubmit={register} noValidate>
         <label>
           Category
@@ -73,7 +78,8 @@ export function RegisterAssetForm({ provider, address, chainId, blocked, run, on
             spellCheck={false} autoCapitalize="none" autoComplete="off" aria-describedby="registration-help" required
           />
         </label>
-        {walletMessage && <p className="subtle">{walletMessage}</p>}
+        {feedback ? <p className="subtle"><a href={feedback.target}>{feedback.message}</a></p>
+          : walletMessage && <p className="subtle"><a href="#wallet-panel">{walletMessage}</a></p>}
         {error && <p className="error" role="alert">{error}</p>}
         <button type="submit" disabled={Boolean(walletMessage) || blocked}>Register Asset</button>
       </form>

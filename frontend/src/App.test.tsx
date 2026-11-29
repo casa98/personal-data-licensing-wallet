@@ -5,9 +5,9 @@ import type { Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { getAddress, maxUint256 } from "viem";
 import App from "./App";
-import { readAssets, readLicenseRequests } from "./blockchain/contractReads";
+import { readAssets, readLicenseRequests, readLicenses, readLicenseValidity } from "./blockchain/contractReads";
 import {
-  confirmContractTransaction, submitAssetRegistration, submitLicenseRequest, submitLicenseReview,
+  confirmContractTransaction, submitAssetRegistration, submitLicenseRequest, submitLicenseReview, submitLicenseAcceptance, submitLicenseRevocation,
 } from "./blockchain/contractWrites";
 
 vi.mock("./blockchain/contractReads");
@@ -47,6 +47,10 @@ let root: Root;
 
 beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.mocked(readLicenses).mockResolvedValue({ licenses: [], timestamp: 1000n });
+  vi.mocked(readLicenseValidity).mockResolvedValue(true);
+  vi.mocked(submitLicenseAcceptance).mockResolvedValue(transactionHash);
+  vi.mocked(submitLicenseRevocation).mockResolvedValue(transactionHash);
   vi.mocked(readAssets).mockResolvedValue(existingAssets);
   vi.mocked(readLicenseRequests).mockResolvedValue([]);
   vi.mocked(submitAssetRegistration).mockResolvedValue(transactionHash);
@@ -445,6 +449,7 @@ it.each([
   expect(findButton("Approve Request #1")).toBeUndefined();
   expect(findButton("Reject Request #1")).toBeUndefined();
   expect(readLicenseRequests).toHaveBeenCalledTimes(2);
+  expect(readLicenses).toHaveBeenCalledTimes(approve ? 2 : 1);
 });
 
 it("keeps a review confirmed if the list refresh fails", async () => {
@@ -481,13 +486,13 @@ it("keeps other writes locked across wallet changes and until an unconfirmed tra
   act(() => listeners.get("chainChanged")?.("0xaa36a7"));
   expect(findButton("Register Asset")?.disabled).toBe(true);
   expect(findButton("Submit request")?.disabled).toBe(true);
-  expect(findButton("Approve Request #1")).toBeUndefined();
+  expect(findButton("Approve Request #1")?.disabled).toBe(true);
 
   await act(async () => failConfirmation(new Error("Timed out")));
   expect(container.textContent).toContain("Could not verify confirmation");
   expect(container.querySelector(`a[href$="/tx/${transactionHash}"]`)).not.toBeNull();
   expect(findButton("Register Asset")?.disabled).toBe(true);
-  expect(findButton("Approve Request #1")).toBeUndefined();
+  expect(findButton("Approve Request #1")?.disabled).toBe(true);
 
   await clickButton("I’ve checked the transaction");
   expect(findButton("Register Asset")?.disabled).toBe(false);
@@ -644,7 +649,7 @@ it.each([1, 2])("allows a new request after historical status %s", async (status
   vi.mocked(readLicenseRequests).mockResolvedValue([{ ...pendingRequest, status }]);
   await renderApp();
   await clickButton("Request License for Data Asset #1");
-  if (status === 1) expect(container.querySelector("#request-license")?.textContent).toContain("Previous request has been approved.");
+  expect(container.querySelector("#request-license")?.textContent).not.toContain("Previous request");
   setInput("durationDays", "7");
   await clickButton("Submit request");
   expect(submitLicenseRequest).toHaveBeenCalledTimes(1);
@@ -692,4 +697,361 @@ it("keeps public assets available and asks disconnected users to connect for per
   expect(container.textContent).toContain("Connect MetaMask to request a license.");
   expect(container.textContent).toContain("Connect MetaMask to see your license requests.");
   expect(container.querySelectorAll('[aria-labelledby="license-requests-title"] article')).toHaveLength(0);
+});
+
+const grantedLicense: Awaited<ReturnType<typeof readLicenses>>["licenses"][number] = {
+  id: 1n, dataAssetId: 1n, recipient: consumer1, purpose: 0, createdAt: 100n, expiresAt: 2000n, accepted: false, revoked: false,
+};
+
+it("filters licenses on account switches without extra reads and checks the intended recipient as owner", async () => {
+  vi.mocked(readLicenses).mockResolvedValue({ licenses: [grantedLicense], timestamp: 1000n });
+  const { listeners } = stubMetaMask("0xaa36a7", [owner]);
+  await renderApp();
+  expect(container.querySelector('[aria-labelledby="granted-licenses-title"]')?.textContent).toContain("License #1");
+  expect(findButton("Revoke License #1")).toBeDefined();
+  expect(findButton("Accept License #1")).toBeUndefined();
+  await clickButton("Check validity of License #1");
+  expect(readLicenseValidity).toHaveBeenCalledExactlyOnceWith(1n, consumer1);
+  expect(container.textContent).toContain("Valid for the specified recipient.");
+
+  act(() => listeners.get("accountsChanged")?.([consumer1]));
+  expect(container.querySelector('[aria-labelledby="received-licenses-title"]')?.textContent).toContain("License #1");
+  expect(findButton("Accept License #1")).toBeDefined();
+  expect(findButton("Revoke License #1")).toBeUndefined();
+  act(() => listeners.get("accountsChanged")?.([consumer2]));
+  expect(container.textContent).toContain("No licenses associated with this account.");
+  expect(readLicenses).toHaveBeenCalledTimes(1);
+});
+
+it.each([
+  ["awaiting", false, false, 2000n, true],
+  ["active", true, false, 2000n, false],
+  ["expired", false, false, 1000n, false],
+  ["revoked", false, true, 2000n, false],
+] as const)("only offers acceptance for an eligible recipient (%s)", async (_state, accepted, revoked, expiresAt, eligible) => {
+  vi.mocked(readLicenses).mockResolvedValue({ licenses: [{ ...grantedLicense, accepted, revoked, expiresAt }], timestamp: 1000n });
+  stubMetaMask("0xaa36a7", [consumer1]);
+  await renderApp();
+  expect(Boolean(findButton("Accept License #1"))).toBe(eligible);
+  expect(findButton("Request License for Data Asset #1") === undefined).toBe(expiresAt > 1000n && !revoked);
+});
+
+it.each([false, true])("permits owner revocation of unaccepted licenses including expired=%s", async (expired) => {
+  vi.mocked(readLicenses).mockResolvedValue({ licenses: [{ ...grantedLicense, expiresAt: expired ? 1000n : 2000n }], timestamp: 1000n });
+  stubMetaMask("0xaa36a7", [owner]);
+  await renderApp();
+  vi.mocked(readLicenses).mockResolvedValue({ licenses: [{ ...grantedLicense, revoked: true }], timestamp: 1000n });
+  await clickButton("Revoke License #1");
+  expect(submitLicenseRevocation).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ licenseId: 1n, account: owner }));
+  expect(container.textContent).toContain("License revocation confirmed.");
+  expect(container.textContent).toContain("Revoked");
+  expect(findButton("Revoke License #1")).toBeUndefined();
+  expect(readLicenses).toHaveBeenCalledTimes(2);
+  expect(readAssets).toHaveBeenCalledTimes(1);
+  expect(readLicenseRequests).toHaveBeenCalledTimes(1);
+});
+
+it("accepts and refreshes licenses without refreshing requests and retains confirmation if refresh fails", async () => {
+  vi.mocked(readLicenses).mockResolvedValue({ licenses: [grantedLicense], timestamp: 1000n });
+  stubMetaMask("0xaa36a7", [consumer1]);
+  await renderApp();
+  vi.mocked(readLicenses).mockRejectedValueOnce(new Error("RPC failed"));
+  await clickButton("Accept License #1");
+  expect(submitLicenseAcceptance).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ licenseId: 1n, account: consumer1 }));
+  expect(container.textContent).toContain("License acceptance confirmed.");
+  expect(container.textContent).toContain("Could not read licenses");
+  expect(findButton("Request License for Data Asset #1")).toBeUndefined();
+  vi.mocked(readLicenses).mockResolvedValue({ licenses: [{ ...grantedLicense, accepted: true }], timestamp: 1000n });
+  await clickButton("Retry licenses");
+  expect(container.textContent).toContain("Active");
+  expect(container.textContent).toContain("License acceptance confirmed.");
+  expect(readLicenseRequests).toHaveBeenCalledTimes(1);
+});
+
+it("preserves license fields and releases write controls after declining acceptance", async () => {
+  vi.mocked(readLicenses).mockResolvedValue({ licenses: [grantedLicense], timestamp: 1000n });
+  vi.mocked(submitLicenseAcceptance).mockRejectedValueOnce(new Error("Transaction declined in MetaMask."));
+  stubMetaMask("0xaa36a7", [consumer1]);
+  await renderApp();
+  await clickButton("Accept License #1");
+  expect(container.textContent).toContain("Transaction declined");
+  expect(container.textContent).toContain("Awaiting acceptance");
+  expect(findButton("Accept License #1")).toBeDefined();
+  expect(readLicenses).toHaveBeenCalledTimes(1);
+});
+
+it("keeps received licenses available during asset read failures and safely displays extreme expiration", async () => {
+  vi.mocked(readLicenses).mockResolvedValue({ licenses: [{ ...grantedLicense, expiresAt: maxUint256 }], timestamp: 1000n });
+  vi.mocked(readAssets).mockRejectedValueOnce(new Error("RPC failed"));
+  stubMetaMask("0xaa36a7", [consumer1]);
+  await renderApp();
+  expect(container.querySelector('[aria-labelledby="received-licenses-title"]')?.textContent).toContain("License #1");
+  expect(container.querySelector('[aria-labelledby="granted-licenses-title"]')?.textContent).toContain("Assets are unavailable");
+  expect(container.textContent).toContain(`Unix timestamp ${maxUint256}`);
+  expect(findButton("Accept License #1")).toBeDefined();
+});
+
+it("distinguishes false validity and RPC failure and discards an outstanding check after refresh", async () => {
+  vi.mocked(readLicenses).mockResolvedValue({ licenses: [grantedLicense], timestamp: 1000n });
+  stubMetaMask("0xaa36a7", [consumer1]);
+  await renderApp();
+  vi.mocked(readLicenseValidity).mockResolvedValueOnce(false);
+  await clickButton("Check validity of License #1");
+  expect(container.textContent).toContain("Not valid for the specified recipient.");
+  vi.mocked(readLicenseValidity).mockRejectedValueOnce(new Error("RPC failed"));
+  await clickButton("Check validity of License #1");
+  expect(container.textContent).toContain("Unable to check validity");
+  expect(container.textContent).not.toContain("Not valid for the specified recipient.");
+  let finishOld!: (valid: boolean) => void;
+  vi.mocked(readLicenseValidity).mockReturnValueOnce(new Promise((resolve) => { finishOld = resolve; }));
+  await clickButton("Check validity of License #1");
+  expect(container.textContent).toContain("Checking validity");
+  expect(findButton("Check validity of License #1")?.disabled).toBe(true);
+  await clickButton("Refresh licenses");
+  await clickButton("Check validity of License #1");
+  expect(container.textContent).toContain("Valid for the specified recipient.");
+  await act(async () => finishOld(false));
+  expect(container.textContent).not.toContain("Not valid for the specified recipient.");
+  expect(container.textContent).toContain("Valid for the specified recipient.");
+});
+
+it("does not enable an already selected request while license data is loading or failed", async () => {
+  stubMetaMask("0xaa36a7", [consumer1]);
+  await renderApp();
+  await clickButton("Request License for Data Asset #1");
+  setInput("durationDays", "7");
+  let failRead!: (error: Error) => void;
+  vi.mocked(readLicenses).mockReturnValueOnce(new Promise((_resolve, reject) => { failRead = reject; }));
+  await clickButton("Refresh licenses");
+  expect(findButton("Submit request")?.disabled).toBe(true);
+  expect(container.querySelector("#request-license")?.textContent).toContain("Loading licenses");
+  await act(async () => failRead(new Error("RPC failed")));
+  expect(findButton("Submit request")?.disabled).toBe(true);
+  act(() => container.querySelector("#request-license form")?.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })));
+  expect(submitLicenseRequest).not.toHaveBeenCalled();
+  await clickButton("Retry licenses");
+  expect(findButton("Submit request")?.disabled).toBe(false);
+});
+
+it.each([
+  ["recipient", consumer1, "Accept License #1", "Switch MetaMask to Sepolia to accept this license."],
+  ["owner", owner, "Revoke License #1", "Switch MetaMask to Sepolia to revoke this license."],
+] as const)("keeps an authorized %s action disabled on the wrong network while validity remains available", async (_role, account, action, message) => {
+  vi.mocked(readLicenses).mockResolvedValue({ licenses: [grantedLicense], timestamp: 1000n });
+  stubMetaMask("0x1", [account]);
+  await renderApp();
+  expect(findButton(action)?.disabled).toBe(true);
+  expect(container.textContent).toContain(message);
+  await clickButton(action);
+  expect(submitLicenseAcceptance).not.toHaveBeenCalled();
+  expect(submitLicenseRevocation).not.toHaveBeenCalled();
+  await clickButton("Check validity of License #1");
+  expect(readLicenseValidity).toHaveBeenCalledExactlyOnceWith(1n, consumer1);
+  expect(container.querySelector("#licenses .validity-positive")?.textContent).toContain("Valid for the specified recipient.");
+  expect(container.querySelector("#licenses a[href='#wallet-panel']")).not.toBeNull();
+});
+
+it("keeps owner review controls disabled on the wrong network and hides them for unrelated accounts", async () => {
+  vi.mocked(readLicenseRequests).mockResolvedValue([pendingRequest]);
+  const { listeners } = stubMetaMask("0x1", [owner]);
+  await renderApp();
+  expect(findButton("Approve Request #1")?.disabled).toBe(true);
+  expect(findButton("Reject Request #1")?.disabled).toBe(true);
+  expect(container.textContent).toContain("Switch MetaMask to Sepolia to review this request.");
+  await clickButton("Approve Request #1");
+  await clickButton("Reject Request #1");
+  expect(submitLicenseReview).not.toHaveBeenCalled();
+  act(() => listeners.get("accountsChanged")?.([consumer2]));
+  expect(findButton("Approve Request #1")).toBeUndefined();
+});
+
+it("uses wallet feedback for a pending chain switch without suggesting a contract transaction", async () => {
+  const { request } = stubMetaMask("0x1", [consumer1]);
+  await renderApp();
+  await clickButton("Request License for Data Asset #1");
+  let finishSwitch!: (value: null) => void;
+  request.mockImplementationOnce(() => new Promise((resolve) => { finishSwitch = resolve; }));
+  await clickButton("Switch to Sepolia");
+  expect(findButton("Register Asset")?.disabled).toBe(true);
+  expect(findButton("Submit request")?.disabled).toBe(true);
+  expect(container.querySelectorAll('a[href="#transaction-feedback"]')).toHaveLength(0);
+  expect(container.querySelector('#request-license a[href="#wallet-panel"]')?.textContent).toBe("Waiting for MetaMask.");
+  await act(async () => finishSwitch(null));
+});
+
+it("provides working internal links for pending requests and license eligibility", async () => {
+  vi.mocked(readAssets).mockResolvedValue(updatedAssets);
+  vi.mocked(readLicenseRequests).mockResolvedValue([pendingRequest]);
+  vi.mocked(readLicenses).mockResolvedValue({
+    licenses: [{ ...grantedLicense, id: 2n, dataAssetId: 2n }], timestamp: 1000n,
+  });
+  stubMetaMask("0xaa36a7", [consumer1]);
+  // Asset #2 belongs to Consumer 2 in this fixture, so the account can consume it.
+  vi.mocked(readAssets).mockResolvedValue({
+    ...updatedAssets, assets: [asset, { ...asset, id: 2n, owner: consumer2 }],
+  });
+  await renderApp();
+  expect(container.querySelector('.asset-card a[href="#license-requests"]')?.textContent).toBe("License request pending.");
+  expect(container.querySelector('.asset-card a[href="#licenses"]')?.textContent).toBe("A license awaits your acceptance.");
+  container.querySelectorAll<HTMLAnchorElement>('a[href^="#"]').forEach((link) => {
+    const target = container.querySelector(link.getAttribute("href")!);
+    expect(target).not.toBeNull();
+    expect(target?.getAttribute("tabindex")).toBe("-1");
+  });
+});
+
+it("keeps eligibility navigation consistent in an existing selection and avoids owner network advice", async () => {
+  const { listeners } = stubMetaMask("0xaa36a7", [consumer1]);
+  await renderApp();
+  await clickButton("Request License for Data Asset #1");
+  vi.mocked(readLicenses).mockResolvedValue({ licenses: [grantedLicense], timestamp: 1000n });
+  await clickButton("Refresh licenses");
+  expect(container.querySelector('#request-license a[href="#licenses"]')?.textContent).toBe("A license awaits your acceptance.");
+  act(() => {
+    listeners.get("accountsChanged")?.([owner]);
+    listeners.get("chainChanged")?.("0x1");
+  });
+  const form = container.querySelector("#request-license")!;
+  expect(form.textContent).toContain("You own this asset.");
+  expect(form.textContent).not.toContain("Switch MetaMask");
+  expect(findButton("Submit request")?.disabled).toBe(true);
+});
+
+it("shows overall empty states and defers personal read failures until a wallet connects", async () => {
+  vi.mocked(readLicenses).mockRejectedValueOnce(new Error("RPC failed"));
+  const { listeners } = stubMetaMask("0xaa36a7");
+  await renderApp();
+  expect(container.querySelector("#licenses")?.textContent).toContain("Connect MetaMask");
+  expect(container.querySelector("#licenses")?.textContent).not.toContain("Could not read");
+  act(() => listeners.get("accountsChanged")?.([consumer1]));
+  expect(container.querySelector("#licenses")?.textContent).toContain("Could not read licenses");
+  expect(container.querySelector("#license-requests")?.textContent).toContain("No license requests associated with this account.");
+  await clickButton("Retry licenses");
+  expect(container.querySelector("#licenses")?.textContent).toContain("No licenses associated with this account.");
+});
+
+it("displays the retrieved timestamp and uses distinct expired and awaiting badges", async () => {
+  vi.mocked(readLicenses).mockResolvedValue({ licenses: [
+    grantedLicense, { ...grantedLicense, id: 2n, expiresAt: 1000n },
+  ], timestamp: 1000n });
+  stubMetaMask("0xaa36a7", [consumer1]);
+  await renderApp();
+  expect(container.querySelector("#licenses")?.textContent).toContain("Retrieved block timestamp: 1970-01-01 00:16:40 UTC");
+  const badges = container.querySelectorAll("#licenses .badge");
+  expect(badges[0]?.textContent).toBe("Awaiting acceptance");
+  expect(badges[0]?.classList.contains("badge-warning")).toBe(true);
+  expect(badges[1]?.textContent).toBe("Expired");
+  expect(badges[1]?.classList.contains("badge-neutral")).toBe(true);
+  vi.mocked(readLicenseValidity).mockResolvedValueOnce(false);
+  await clickButton("Check validity of License #1");
+  expect(container.querySelector("#licenses .validity-neutral")?.textContent).toContain("Not valid");
+  vi.mocked(readLicenseValidity).mockRejectedValueOnce(new Error("RPC failed"));
+  await clickButton("Check validity of License #1");
+  expect(container.querySelector("#licenses .validity-result.error")?.textContent).toContain("Unable to check validity");
+  expect(container.querySelector("#licenses .validity-neutral")).toBeNull();
+});
+
+it("offers recovery to Sepolia after a connected wallet's chain read fails", async () => {
+  const { request, listeners } = stubMetaMask("0xaa36a7", [owner]);
+  request.mockResolvedValueOnce([owner]).mockRejectedValueOnce(new Error("Chain ID unavailable"));
+  await renderApp();
+
+  expect(container.querySelector(".wallet-details dd a")?.getAttribute("title")).toBe(owner);
+  expect(container.querySelector(".wallet-panel")?.textContent).toContain("Network unknown");
+  expect(findButton("Switch to Sepolia")?.disabled).toBe(false);
+  expect(findButton("Register Asset")?.disabled).toBe(true);
+
+  act(() => listeners.get("accountsChanged")?.([]));
+  expect(findButton("Switch to Sepolia")).toBeUndefined();
+  expect(findButton("Connect MetaMask")).toBeDefined();
+
+  act(() => listeners.get("accountsChanged")?.([owner]));
+  await clickButton("Switch to Sepolia");
+  expect(request).toHaveBeenCalledWith({
+    method: "wallet_switchEthereumChain",
+    params: [{ chainId: "0xaa36a7" }],
+  });
+  expect(container.querySelector(".wallet-panel")?.textContent).not.toContain("Network unknown");
+  expect(findButton("Switch to Sepolia")).toBeUndefined();
+  expect(findButton("Register Asset")?.disabled).toBe(false);
+});
+
+it("identifies only the initiating license while keeping other writes locked and restores them on wallet cancellation", async () => {
+  vi.mocked(readLicenses).mockResolvedValue({
+    timestamp: 1000n, licenses: [grantedLicense, { ...grantedLicense, id: 2n }],
+  });
+  let cancel!: (error: Error) => void;
+  vi.mocked(submitLicenseRevocation).mockImplementationOnce(({ onWalletConfirmation }) => {
+    onWalletConfirmation();
+    return new Promise((_resolve, reject) => { cancel = reject; });
+  });
+  const { listeners } = stubMetaMask("0xaa36a7", [owner]);
+  await renderApp();
+  await clickButton("Revoke License #2");
+  const licenseCard = (id: number) => findButton(`Revoke License #${id}`)!.closest("article")!;
+  expect(findButton("Revoke License #1")?.disabled).toBe(true);
+  expect(findButton("Revoke License #2")?.disabled).toBe(true);
+  expect(licenseCard(1).textContent).toContain("Another transaction is in progress.");
+  expect(licenseCard(1).textContent).not.toContain("Waiting for MetaMask");
+  expect(licenseCard(2).textContent).toContain("Revoking License #2 · Waiting for MetaMask.");
+  expect(findButton("Register Asset")?.disabled).toBe(true);
+  expect(container.querySelector(".registration-panel")?.textContent).toContain("Another transaction is in progress.");
+  await clickButton("Check validity of License #1");
+  expect(readLicenseValidity).toHaveBeenCalledExactlyOnceWith(1n, consumer1);
+  act(() => listeners.get("accountsChanged")?.([consumer1]));
+  const received = findButton("Accept License #2")!.closest("article")!;
+  expect(received.textContent).toContain("Another transaction is in progress.");
+  expect(received.textContent).not.toContain("Waiting for MetaMask");
+  expect(container.querySelector("#transaction-feedback")?.textContent).toContain("Initiating accountOwner");
+  act(() => listeners.get("accountsChanged")?.([owner]));
+  await act(async () => cancel(new Error("Transaction declined in MetaMask.")));
+  expect(findButton("Revoke License #1")?.disabled).toBe(false);
+  expect(findButton("Revoke License #2")?.disabled).toBe(false);
+  expect(container.textContent).toContain("Transaction declined in MetaMask.");
+  expect(readLicenses).toHaveBeenCalledTimes(1);
+});
+
+it.each([
+  ["Approve", "Approving"],
+  ["Reject", "Rejecting"],
+] as const)("identifies %s on its request card with one specific message", async (action, operation) => {
+  vi.mocked(readLicenseRequests).mockResolvedValue([pendingRequest, { ...pendingRequest, id: 2n }]);
+  let cancel!: (error: Error) => void;
+  vi.mocked(submitLicenseReview).mockImplementationOnce(({ onWalletConfirmation }) => {
+    onWalletConfirmation();
+    return new Promise((_resolve, reject) => { cancel = reject; });
+  });
+  stubMetaMask("0xaa36a7", [owner]);
+  await renderApp();
+  await clickButton(`${action} Request #2`);
+  const first = findButton("Approve Request #1")!.closest("article")!;
+  const second = findButton("Approve Request #2")!.closest("article")!;
+  expect(first.textContent).toContain("Another transaction is in progress.");
+  expect(first.textContent).not.toContain("Waiting for MetaMask");
+  expect(second.textContent).toContain(`${operation} Request #2 · Waiting for MetaMask.`);
+  expect(second.querySelectorAll('a[href="#transaction-feedback"]')).toHaveLength(1);
+  expect(findButton("Approve Request #2")?.disabled).toBe(true);
+  expect(findButton("Reject Request #2")?.disabled).toBe(true);
+  await act(async () => cancel(new Error("Transaction declined in MetaMask.")));
+  expect(findButton("Approve Request #2")?.disabled).toBe(false);
+});
+
+it("keeps acknowledgement guidance on all affected licenses after confirmation becomes unverified", async () => {
+  vi.mocked(readLicenses).mockResolvedValue({
+    timestamp: 1000n, licenses: [grantedLicense, { ...grantedLicense, id: 2n }],
+  });
+  vi.mocked(confirmContractTransaction).mockRejectedValueOnce(new Error("Receipt unavailable"));
+  stubMetaMask("0xaa36a7", [owner]);
+  await renderApp();
+  await clickButton("Revoke License #2");
+  for (const id of [1, 2]) {
+    const button = findButton(`Revoke License #${id}`)!;
+    expect(button.disabled).toBe(true);
+    expect(button.closest("article")?.textContent).toContain("Check and acknowledge the unconfirmed transaction");
+    expect(button.closest("article")?.textContent).not.toContain("Another transaction is in progress.");
+  }
+  expect(findButton("Check validity of License #1")?.disabled).toBe(false);
+  await clickButton("I’ve checked the transaction");
+  expect(findButton("Revoke License #1")?.disabled).toBe(false);
+  expect(submitLicenseRevocation).toHaveBeenCalledTimes(1);
 });

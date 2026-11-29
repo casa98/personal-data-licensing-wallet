@@ -23,7 +23,7 @@ export function TransactionFeedback({ transaction, onAcknowledge }: {
   const message = statusMessage(transaction);
   const hash = "hash" in transaction ? transaction.hash : undefined;
   return (
-    <div id="transaction-feedback" className={transaction.status === "idle" ? undefined : "panel transaction-panel"}>
+    <div id="transaction-feedback" tabIndex={-1} className={transaction.status === "idle" ? undefined : "panel transaction-panel"}>
       {transaction.status !== "idle" && (
         <>
           <h2>{transaction.operation}</h2>

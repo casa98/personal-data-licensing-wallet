@@ -1,9 +1,11 @@
-import { requestEligibility } from "./requestEligibility";
-import type { RequestReadState } from "./LicenseRequestsPanel";
 import { useState } from "react";
 import type { FormEvent } from "react";
 import { maxUint256 } from "viem";
 import type { Address, EIP1193Provider } from "viem";
+import { operationFeedback } from "./writeAvailability";
+import type { WriteBlock } from "./writeAvailability";
+import { requestEligibility } from "./requestEligibility";
+import type { LicenseReadState, RequestReadState } from "./blockchain/contractReads";
 import type { LicensePurpose } from "./blockchain/config";
 import { licensePurposes, secondsPerDay, sepolia } from "./blockchain/config";
 import { submitLicenseRequest } from "./blockchain/contractWrites";
@@ -11,17 +13,19 @@ import type { RunTransaction } from "./hooks/useContractTransaction";
 
 const maxDurationDays = maxUint256 / secondsPerDay;
 
-export function RequestLicenseForm({ asset, requests, assetUnavailable, provider, address, chainId, blocked, run, onConfirmed }: {
+export function RequestLicenseForm({ asset, licenses, requests, assetUnavailable, provider, address, chainId, writeBlock, run, onConfirmed }: {
   requests: RequestReadState;
+  licenses: LicenseReadState;
   assetUnavailable: boolean;
   asset?: { id: bigint; category: string; owner: Address };
   provider?: EIP1193Provider;
   address?: Address;
   chainId?: number;
-  blocked: boolean;
+  writeBlock?: WriteBlock;
   run: RunTransaction;
   onConfirmed: () => void;
 }) {
+  const blocked = Boolean(writeBlock);
   const [purpose, setPurpose] = useState<LicensePurpose>(0);
   const [days, setDays] = useState("");
   const [error, setError] = useState<string>();
@@ -29,7 +33,11 @@ export function RequestLicenseForm({ asset, requests, assetUnavailable, provider
     ? "Connect MetaMask to request a license."
     : chainId !== sepolia.id ? "Switch MetaMask to Sepolia to request a license." : undefined;
 
-  const eligibility = asset ? requestEligibility(address, asset, requests) : undefined;
+  const eligibility = asset ? requestEligibility(address, asset, requests, licenses) : undefined;
+
+  const feedback = asset ? operationFeedback(writeBlock, address, { type: "requestLicense", assetId: asset.id }) : writeBlock;
+  const notice = eligibility && !eligibility.allowed ? eligibility
+    : feedback ?? (walletMessage ? { message: walletMessage, target: "#wallet-panel" } : eligibility);
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -57,6 +65,7 @@ export function RequestLicenseForm({ asset, requests, assetUnavailable, provider
     const duration = durationDays * secondsPerDay;
     setError(undefined);
     void run({
+      identifier: { type: "requestLicense", assetId: asset.id },
       account: address,
       operation: `Requesting a license for Asset #${asset.id}`,
       successMessage: "License request confirmed.",
@@ -76,7 +85,7 @@ export function RequestLicenseForm({ asset, requests, assetUnavailable, provider
       <h2 id="request-license-title">Request License</h2>
       {asset ? <p className="selected-asset">Data Asset #{asset.id.toString()} · {asset.category}</p>
         : <p className="subtle">{assetUnavailable ? "The selected asset is temporarily unavailable. Refresh assets before submitting." : "Choose Request License on a data asset."}</p>}
-      {blocked && <p className="feedback"><a href="#transaction-feedback">View transaction feedback</a></p>}
+
       <form className="registration-form" onSubmit={submit} noValidate>
         <label>
           Purpose
@@ -95,8 +104,9 @@ export function RequestLicenseForm({ asset, requests, assetUnavailable, provider
           />
         </label>
         <p id="license-duration-help" className="subtle">The license period starts when the owner approves the request.</p>
-        {walletMessage && <p className="subtle">{walletMessage}</p>}
-        {eligibility?.message && eligibility.message !== walletMessage && <p className="subtle">{eligibility.message}</p>}
+        {notice?.message && <p className="subtle">
+          {notice.target ? <a href={notice.target}>{notice.message}</a> : notice.message}
+        </p>}
         {error && <p className="error" role="alert">{error}</p>}
         <button type="submit" disabled={!eligibility?.allowed || Boolean(walletMessage) || blocked}>Submit request</button>
       </form>

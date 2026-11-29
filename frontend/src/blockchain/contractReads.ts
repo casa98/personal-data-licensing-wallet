@@ -1,4 +1,5 @@
-import { readContract } from "viem/actions";
+import { getBlock, readContract } from "viem/actions";
+import type { Address } from "viem";
 import { dataLicensingAbi } from "./abi";
 import { dataLicensingAddress } from "./config";
 import { publicClient } from "./publicClient";
@@ -44,3 +45,42 @@ export async function readLicenseRequests() {
       id, dataAssetId, requester, purpose, requestedDuration, status, createdAt,
     }));
 }
+
+export async function readLicenses() {
+  const [nextLicenseId, block] = await Promise.all([
+    readContract(publicClient, { ...contract, functionName: "nextLicenseId" }),
+    getBlock(publicClient, { blockTag: "latest" }),
+  ]);
+  const reads = [];
+  for (let id = 1n; id < nextLicenseId; id++) {
+    reads.push(readContract(publicClient, { ...contract, functionName: "licenses", args: [id] }));
+  }
+  const licenses = (await Promise.all(reads))
+    .filter(([id]) => id !== 0n)
+    .map(([id, dataAssetId, recipient, purpose, expiresAt, accepted, revoked, createdAt]) => ({
+      id, dataAssetId, recipient, purpose, expiresAt, accepted, revoked, createdAt,
+    }));
+  return { licenses, timestamp: block.timestamp };
+}
+
+export function readLicenseValidity(licenseId: bigint, recipient: Address) {
+  return readContract(publicClient, {
+    ...contract, functionName: "isLicenseValid", args: [licenseId, recipient],
+  });
+}
+
+export type AssetReadState =
+  | { status: "loading" }
+  | { status: "error" }
+  | { status: "ready"; list: Awaited<ReturnType<typeof readAssets>> };
+
+export type RequestReadState =
+  | { status: "loading" }
+  | { status: "error" }
+  | { status: "ready"; requests: Awaited<ReturnType<typeof readLicenseRequests>> };
+
+export type License = Awaited<ReturnType<typeof readLicenses>>["licenses"][number];
+export type LicenseReadState =
+  | { status: "loading" }
+  | { status: "error" }
+  | { status: "ready"; licenses: License[]; timestamp: bigint };

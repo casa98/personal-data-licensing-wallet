@@ -1,6 +1,6 @@
 # Personal Data Licensing Wallet frontend
 
-A React and TypeScript app built with Vite. Viem browses and registers assets and submits and reviews license requests on the existing **DataLicensing** contract at `0x00776a5A8F03549808Cc6090Bb95278AB47491e3` on **Sepolia (11155111)**.
+A React and TypeScript app built with Vite. Viem browses and registers assets, submits and reviews requests, and manages license acceptance, revocation, and validity checks on the existing **DataLicensing** contract at `0x00776a5A8F03549808Cc6090Bb95278AB47491e3` on **Sepolia (11155111)**.
 
 ## Local development
 
@@ -14,7 +14,7 @@ npm run dev
 
 Open the URL printed by Vite to browse registered assets. The app uses Viem’s default public Sepolia RPC to read the next available ID and the assets below that ID. Browsing works without a wallet.
 
-Use the MetaMask browser extension to connect an account. The wallet panel shows the selected network and offers **Switch to Sepolia** when another chain is active. Account or network changes in MetaMask update the panel. Public reads stay on Sepolia regardless of the wallet’s network.
+Use the MetaMask browser extension to connect an account. The wallet panel shows the selected network and offers **Switch to Sepolia** when another chain is active or a connected account’s network could not be determined. Account or network changes in MetaMask update the panel. Public reads stay on Sepolia regardless of the wallet’s network.
 
 ## Register a test asset
 
@@ -49,12 +49,26 @@ The frontend tests mock public RPC responses and the wallet provider. They send 
 
 The typed ABI in `src/blockchain/abi.ts` was generated from the compiled Hardhat artifact `../artifacts/contracts/DataLicensing.sol/DataLicensing.json` and matches the checked-in Sepolia deployment artifact. `src/blockchain/config.ts` contains the frontend’s contract address and chain settings.
 
-Asset and request discovery read each registered ID and are intended for a small demo dataset. Hash entry is manual. License browsing, acceptance, revocation, validity checks, audit history, and off-chain dataset access belong to later milestones.
+Asset, request, and license discovery read each registered ID and are intended for a small demo dataset. Hash entry is manual. Audit history and off-chain dataset access belong to later milestones.
 
 Public RPC reads may briefly be stale after confirmation. The transaction lock applies to one running frontend instance. Confirmation means a successful receipt was retrieved. Acknowledgement unlocks controls without verifying the transaction.
 
 Very large durations can fit the request's uint256 field but overflow when approval adds the block timestamp. Approval simulation will surface this revert. Such timestamps can also exceed JavaScript Date's range. Use ordinary demo durations. Off-chain data access is pending implementation.
 
-Asset browsing stays public. The frontend prevents requests for your own assets and duplicate pending requests for the same asset based on the latest retrieved contract state. This is a frontend workflow restriction, not an on-chain guarantee. Rejected and historically approved requests allow later requests when no pending request exists. Approval creates a license that requires acceptance.
+Asset browsing stays public. The frontend prevents requests for your own assets and duplicate pending requests for the same asset based on the latest retrieved contract state. This is a frontend workflow restriction, not an on-chain guarantee. Expired or revoked license history permits a new request when no pending request or usable license exists. Historical approval alone does not establish a license outcome.
 
 Account switching filters already loaded data without extra RPC calls. Request submission is temporarily unavailable while request data loads or a request read has failed. Outgoing requests remain visible if asset reads fail, while incoming ownership remains undetermined until assets load successfully.
+
+## Inspect and manage licenses
+
+Connect MetaMask to view **My Licenses**, grouped into licenses granted for your assets and licenses received by your address. Historical expired and revoked licenses remain visible. Recipients can accept an unaccepted, unrevoked, unexpired license on Sepolia. Asset owners can revoke any unrevoked license, including an unaccepted or expired license. Authorized actions stay visible but disabled during wallet activity, a pending transaction, or on the wrong network, with an explanation and a link to the relevant controls. Revocation is irreversible for that license and prevents future valid access, but cannot remove copies already obtained.
+
+Lifecycle labels follow Revoked, Expired, Active, and Awaiting acceptance precedence. Expiration starts when approval grants the license and acceptance preserves the expiration time. The panel displays the retrieved Sepolia block timestamp. Labels use that timestamp and update only on refresh. Discovery and timestamp reads are not guaranteed to form one atomic snapshot. Extreme timestamps display as raw Unix values.
+
+**Check validity** calls the contract's isLicenseValid function using the license's intended recipient, even when its owner performs the check. It needs no signature or gas. The explicit contract result is separate from displayed lifecycle fields and may reflect newer state. RPC errors are distinct from false results. Refresh clears previous results. A valid result does not yet provide access to off-chain data.
+
+Requests are blocked while any unexpired, unrevoked license exists for the asset and recipient, regardless of purpose. This intentionally simple frontend policy also blocks requests for a different purpose. The contract supports multiple requests and licenses. Expired or revoked licenses do not permanently block requests. License read failures and loading temporarily block request submission.
+
+For a manual demo, approve a consumer request as the asset owner, switch to that consumer and accept the granted license, then check validity. Switch back to the asset owner, revoke it, and check validity again. Inspect transaction links and refresh if public RPC state lags.
+
+Eligibility messages link to the wallet, requests, or licenses section where appropriate. Personal panels hide empty groups and show an overall empty message. Ownership read failures remain distinct from an empty account history.

@@ -111,6 +111,24 @@ export function submitLicenseReview({ requestId, approve, ...wallet }: WalletWri
   });
 }
 
+export function submitLicenseAcceptance({ licenseId, ...wallet }: WalletWrite & { licenseId: bigint }) {
+  return submitContractWrite(wallet, async () => {
+    const { request } = await simulateContract(publicClient, {
+      ...contract, functionName: "acceptLicense", args: [licenseId], account: wallet.account,
+    });
+    return (client) => client.writeContract({ ...request, account: wallet.account, chain: sepolia });
+  });
+}
+
+export function submitLicenseRevocation({ licenseId, ...wallet }: WalletWrite & { licenseId: bigint }) {
+  return submitContractWrite(wallet, async () => {
+    const { request } = await simulateContract(publicClient, {
+      ...contract, functionName: "revokeLicense", args: [licenseId], account: wallet.account,
+    });
+    return (client) => client.writeContract({ ...request, account: wallet.account, chain: sepolia });
+  });
+}
+
 export async function confirmContractTransaction(hash: Hash, onHashChanged: (hash: Hash) => void) {
   const replacement: { reason?: "cancelled" | "replaced" } = {};
   const receipt = await waitForTransactionReceipt(publicClient, {

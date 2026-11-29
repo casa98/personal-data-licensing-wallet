@@ -138,3 +138,12 @@ button:disabled { opacity: 0.65; cursor: wait; }
   .request-details { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 1rem; }
   .request-detail-wide { grid-column: 1 / -1; }
 }
+
+.button-danger { background: #8d281e; border-color: #8d281e; }
+.button-danger:hover:enabled { background: #701f18; }
+
+.validity-result:not(:empty) { padding: 0.65rem; border-radius: 0.4rem; background: #f3f6f3; }
+.validity-result.error:not(:empty) { background: #fce8e6; }
+.validity-positive:not(:empty) { background: #e5f3eb; color: #154e3d; }
+.validity-neutral:not(:empty) { background: #edf1ee; color: #4e6058; }
+.validity-result:empty { display: none; }

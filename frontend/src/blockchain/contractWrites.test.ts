@@ -5,6 +5,7 @@ import { dataLicensingAbi } from "./abi";
 import { dataLicensingAddress, sepoliaChainId } from "./config";
 import {
   confirmContractTransaction, submitAssetRegistration, submitLicenseRequest, submitLicenseReview,
+  submitLicenseAcceptance, submitLicenseRevocation,
 } from "./contractWrites";
 
 const publicRequest = vi.hoisted(() => vi.fn());
@@ -172,4 +173,37 @@ it.each(["repriced", "cancelled", "replaced"] as const)("forwards the hash of a 
     replacementReason: reason === "repriced" ? undefined : reason,
   });
   expect(onHashChanged).toHaveBeenCalledExactlyOnceWith(newTransactionHash);
+});
+
+
+it.each([
+  ["acceptLicense", submitLicenseAcceptance],
+  ["revokeLicense", submitLicenseRevocation],
+] as const)("simulates and submits %s with the intended account", async (functionName, submit) => {
+  const { provider, request } = stubProvider();
+  publicRequest.mockResolvedValue("0x");
+  await expect(submit({ provider, account: owner, licenseId: 3n, onWalletConfirmation: vi.fn() })).resolves.toBe(transactionHash);
+  const sent = request.mock.lastCall?.[0];
+  expect(publicRequest.mock.calls[0]?.[0]).toMatchObject({
+    method: "eth_call", params: [{ from: owner, to: dataLicensingAddress, data: sent?.params?.[0].data }, "latest"],
+  });
+  expect(decodeFunctionData({ abi: dataLicensingAbi, data: sent!.params![0].data! })).toEqual({
+    functionName, args: [3n],
+  });
+});
+
+it("retains wallet rechecking for acceptance and surfaces revocation simulation reverts", async () => {
+  const { provider, request } = stubProvider({ account: anotherAccount });
+  publicRequest.mockResolvedValue("0x");
+  await expect(submitLicenseAcceptance({ provider, account: owner, licenseId: 1n, onWalletConfirmation: vi.fn() }))
+    .rejects.toThrow("account or network changed");
+  expect(request.mock.calls.some(([call]) => call.method === "eth_sendTransaction")).toBe(false);
+  request.mockClear();
+  publicRequest.mockRejectedValue({
+    code: 3, message: "execution reverted",
+    data: encodeErrorResult({ abi: parseAbi(["error Error(string)"]), args: ["Only the data owner can revoke this license"] }),
+  });
+  await expect(submitLicenseRevocation({ provider, account: owner, licenseId: 1n, onWalletConfirmation: vi.fn() }))
+    .rejects.toThrow("Only the data owner can revoke this license");
+  expect(request).not.toHaveBeenCalled();
 });
