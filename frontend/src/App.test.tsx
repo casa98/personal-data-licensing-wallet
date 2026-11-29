@@ -5,6 +5,7 @@ import type { Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { getAddress, maxUint256 } from "viem";
 import App from "./App";
+import { AuditRangeError, readAuditHistory } from "./blockchain/auditHistory";
 import { readAssets, readLicenseRequests, readLicenses, readLicenseValidity } from "./blockchain/contractReads";
 import {
   confirmContractTransaction, submitAssetRegistration, submitLicenseRequest, submitLicenseReview, submitLicenseAcceptance, submitLicenseRevocation,
@@ -12,6 +13,10 @@ import {
 
 vi.mock("./blockchain/contractReads");
 vi.mock("./blockchain/contractWrites");
+vi.mock("./blockchain/auditHistory", async (importOriginal) => ({
+  ...await importOriginal<typeof import("./blockchain/auditHistory")>(),
+  readAuditHistory: vi.fn(),
+}));
 
 const owner = "0xAD5B0D21d65b8A5148b5d182aC6638bbA9DcB89c";
 const consumer1 = "0xc52fea26E19f98B087eCfCB057d0F7EfF33BDe71";
@@ -47,6 +52,7 @@ let root: Root;
 
 beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.mocked(readAuditHistory).mockResolvedValue({ fromBlock: 12_171_248n, toBlock: 12_171_248n, events: [] });
   vi.mocked(readLicenses).mockResolvedValue({ licenses: [], timestamp: 1000n });
   vi.mocked(readLicenseValidity).mockResolvedValue(true);
   vi.mocked(submitLicenseAcceptance).mockResolvedValue(transactionHash);
@@ -148,6 +154,148 @@ function stubMetaMask(chainId: string, accounts: string[] = []) {
   });
   return { request, listeners };
 }
+
+it("defaults to Licensing Wallet and moves focus independently of tab selection", async () => {
+  await renderApp();
+  const walletTab = findButton("Licensing Wallet")!;
+  const auditTab = findButton("Audit History")!;
+  const walletPanel = container.querySelector<HTMLElement>("#wallet-tabpanel")!;
+  const auditPanel = container.querySelector<HTMLElement>("#audit-tabpanel")!;
+
+  expect(walletTab.getAttribute("aria-selected")).toBe("true");
+  expect(walletTab.tabIndex).toBe(0);
+  expect(auditTab.getAttribute("aria-selected")).toBe("false");
+  expect(auditTab.tabIndex).toBe(-1);
+  expect(walletPanel.hidden).toBe(false);
+  expect(auditPanel.hidden).toBe(true);
+  expect(auditPanel.querySelector("#audit-history")).toBeNull();
+
+  act(() => walletTab.focus());
+  for (const [from, key, target] of [
+    [walletTab, "ArrowRight", auditTab],
+    [auditTab, "ArrowRight", walletTab],
+    [walletTab, "ArrowLeft", auditTab],
+    [auditTab, "Home", walletTab],
+    [walletTab, "End", auditTab],
+  ] as const) {
+    act(() => from.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true })));
+    expect(document.activeElement).toBe(target);
+    expect(target.tabIndex).toBe(0);
+    expect(walletTab.getAttribute("aria-selected")).toBe("true");
+    expect(auditPanel.hidden).toBe(true);
+  }
+  expect(readAuditHistory).not.toHaveBeenCalled();
+
+  act(() => walletPanel.focus());
+  expect(walletTab.tabIndex).toBe(0);
+  expect(auditTab.tabIndex).toBe(-1);
+  act(() => auditTab.focus());
+  await act(async () => auditTab.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })));
+  expect(auditTab.getAttribute("aria-selected")).toBe("true");
+  expect(walletPanel.hidden).toBe(true);
+  expect(auditPanel.hidden).toBe(false);
+  expect(readAuditHistory).toHaveBeenCalledExactlyOnceWith(undefined);
+
+  act(() => walletTab.focus());
+  act(() => walletTab.dispatchEvent(new KeyboardEvent("keydown", { key: " ", bubbles: true })));
+  expect(walletTab.getAttribute("aria-selected")).toBe("true");
+  expect(auditPanel.hidden).toBe(true);
+});
+
+it("keeps selected assets, wallet connection and form drafts when switching tabs", async () => {
+  const { request } = stubMetaMask("0xaa36a7", [consumer1]);
+  await renderApp();
+  await clickButton("Request License for Data Asset #1");
+  const requestForm = container.querySelector("#request-license")!;
+  const purpose = requestForm.querySelector<HTMLSelectElement>('select[name="purpose"]')!;
+  expect(document.activeElement).toBe(requestForm);
+  act(() => {
+    purpose.value = "1";
+    purpose.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  setInput("category", "Draft category");
+  setInput("dataHash", newHash);
+  setInput("durationDays", "7");
+  const walletCalls = request.mock.calls.length;
+
+  await clickButton("Audit History");
+  expect(requestForm.closest("[hidden]")?.id).toBe("wallet-tabpanel");
+  await clickButton("Licensing Wallet");
+  expect(requestForm.closest("[hidden]")).toBeNull();
+  expect(requestForm.textContent).toContain("Data Asset #1 · Health and fitness");
+  expect(container.querySelector<HTMLInputElement>('input[name="category"]')?.value).toBe("Draft category");
+  expect(container.querySelector<HTMLInputElement>('input[name="dataHash"]')?.value).toBe(newHash);
+  expect(container.querySelector<HTMLInputElement>('input[name="durationDays"]')?.value).toBe("7");
+  expect(purpose.value).toBe("1");
+  expect(container.querySelector("#wallet-panel")?.textContent).toContain("Consumer 1");
+  expect(request).toHaveBeenCalledTimes(walletCalls);
+  expect(readAssets).toHaveBeenCalledTimes(1);
+  expect(readLicenseRequests).toHaveBeenCalledTimes(1);
+  expect(readLicenses).toHaveBeenCalledTimes(1);
+});
+
+it("retains audit ranges, results and validation feedback without rereading on tab switches", async () => {
+  await renderApp();
+  await clickButton("Audit History");
+  const fields = { fromBlock: "12239100", toBlock: "12239650" };
+  setInput("fromBlock", fields.fromBlock);
+  setInput("toBlock", fields.toBlock);
+  vi.mocked(readAuditHistory).mockResolvedValueOnce({
+    fromBlock: 12_239_100n, toBlock: 12_239_650n,
+    events: [{ eventName: "LicenseRevoked", args: { licenseId: 2n, owner }, blockNumber: 12_239_631n, transactionHash, logIndex: 0n }],
+  });
+  await clickButton("Load range");
+  await clickButton("Licensing Wallet");
+  const auditPanel = container.querySelector<HTMLElement>("#audit-tabpanel")!;
+  expect(auditPanel.hidden).toBe(true);
+  await clickButton("Audit History");
+  expect(auditPanel.hidden).toBe(false);
+  expect(auditPanel.querySelector<HTMLInputElement>('input[name="fromBlock"]')?.value).toBe(fields.fromBlock);
+  expect(auditPanel.querySelector<HTMLInputElement>('input[name="toBlock"]')?.value).toBe(fields.toBlock);
+  expect(auditPanel.textContent).toContain("Retrieved blocks 12239100–12239650 (inclusive).");
+  expect(auditPanel.textContent).toContain("License revoked");
+  expect(vi.mocked(readAuditHistory).mock.calls).toEqual([[undefined], [fields]]);
+
+  const rangeError = new AuditRangeError("toBlock", "Choose a shorter range.");
+  vi.mocked(readAuditHistory).mockRejectedValueOnce(rangeError);
+  setInput("toBlock", "12240100");
+  await clickButton("Load range");
+  await clickButton("Licensing Wallet");
+  await clickButton("Audit History");
+  expect(auditPanel.querySelector('[role="alert"]')?.textContent).toBe(rangeError.message);
+  expect(auditPanel.querySelector('input[name="toBlock"]')?.getAttribute("aria-invalid")).toBe("true");
+  expect(readAuditHistory).toHaveBeenCalledTimes(3);
+});
+
+it("keeps transaction feedback and the write lock active when changing tabs during registration", async () => {
+  stubMetaMask("0xaa36a7", [owner]);
+  let finishSubmission!: (hash: typeof transactionHash) => void;
+  let finishConfirmation!: (receipt: typeof confirmation) => void;
+  vi.mocked(submitAssetRegistration).mockImplementationOnce(({ onWalletConfirmation }) => {
+    onWalletConfirmation();
+    return new Promise((resolve) => { finishSubmission = resolve; });
+  });
+  vi.mocked(confirmContractTransaction).mockReturnValueOnce(new Promise((resolve) => { finishConfirmation = resolve; }));
+
+  await renderApp();
+  setInput("category", "Demo category");
+  setInput("dataHash", newHash);
+  await clickButton("Register Asset");
+  await clickButton("Audit History");
+  const feedback = container.querySelector("#transaction-feedback")!;
+  expect(feedback.closest('[role="tabpanel"]')).toBeNull();
+  expect(feedback.textContent).toContain("Confirm the transaction in MetaMask.");
+
+  await act(async () => finishSubmission(transactionHash));
+  expect(feedback.textContent).toContain("Waiting for Sepolia confirmation");
+  await clickButton("Licensing Wallet");
+  expect(findButton("Register Asset")?.disabled).toBe(true);
+  await clickButton("Audit History");
+  await act(async () => finishConfirmation(confirmation));
+  expect(feedback.textContent).toContain("Registration confirmed.");
+  expect(confirmContractTransaction).toHaveBeenCalledTimes(1);
+  expect(readAuditHistory).toHaveBeenCalledTimes(1);
+});
 
 it("connects MetaMask, switches to Sepolia, and responds to wallet events", async () => {
   const { request, listeners } = stubMetaMask("0x1");

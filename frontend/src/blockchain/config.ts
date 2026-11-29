@@ -4,6 +4,7 @@ import { sepolia } from "viem/chains";
 export { sepolia };
 export const sepoliaChainId = numberToHex(sepolia.id);
 export const dataLicensingAddress = "0x00776a5A8F03549808Cc6090Bb95278AB47491e3";
+export const dataLicensingDeploymentBlock = 12_171_248n;
 export const explorerAddressUrl = `${sepolia.blockExplorers.default.url}/address/`;
 export const explorerTransactionUrl = `${sepolia.blockExplorers.default.url}/tx/`;
 

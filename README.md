@@ -49,7 +49,9 @@ A `DataAsset` contains:
 
 The owner is automatically determined using `msg.sender`.
 
-Dataset registration also emits a `DataAssetRegistered` event.
+The frontend's public **Audit History** panel shows emitted Sepolia events for asset registration, license requests, request approval or rejection, license grants, acceptance, and revocation. It opens on the most recent 1,000 blocks, starting no earlier than the contract's deployment at block `12171248`. Enter older block numbers to inspect another window of up to 1,000 blocks, including both endpoints. The panel shows the retrieved range and links each event to its transaction on Sepolia Etherscan. Approval and grant appear as separate events from the same transaction.
+
+The panel reads historical contract events. Current license status comes from contract state. Expiration and read-only validity checks emit no events. Public RPC limits can cause a read to fail, in which case the panel offers a retry. An empty result refers to the displayed range. Off-chain data access enforcement is planned separately.
 
 Automated tests cover asset registration, the license lifecycle, authorization, and expiry.
 

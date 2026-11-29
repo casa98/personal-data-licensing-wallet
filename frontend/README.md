@@ -49,7 +49,7 @@ The frontend tests mock public RPC responses and the wallet provider. They send 
 
 The typed ABI in `src/blockchain/abi.ts` was generated from the compiled Hardhat artifact `../artifacts/contracts/DataLicensing.sol/DataLicensing.json` and matches the checked-in Sepolia deployment artifact. `src/blockchain/config.ts` contains the frontend’s contract address and chain settings.
 
-Asset, request, and license discovery read each registered ID and are intended for a small demo dataset. Hash entry is manual. Audit history and off-chain dataset access belong to later milestones.
+Asset, request, and license discovery read each registered ID and are intended for a small demo dataset. Hash entry is manual. Off-chain dataset access belongs to a later milestone.
 
 Public RPC reads may briefly be stale after confirmation. The transaction lock applies to one running frontend instance. Confirmation means a successful receipt was retrieved. Acknowledgement unlocks controls without verifying the transaction.
 
@@ -72,3 +72,11 @@ Requests are blocked while any unexpired, unrevoked license exists for the asset
 For a manual demo, approve a consumer request as the asset owner, switch to that consumer and accept the granted license, then check validity. Switch back to the asset owner, revoke it, and check validity again. Inspect transaction links and refresh if public RPC state lags.
 
 Eligibility messages link to the wallet, requests, or licenses section where appropriate. Personal panels hide empty groups and show an overall empty message. Ownership read failures remain distinct from an empty account history.
+
+## Inspect audit history
+
+**Audit History** is public and works without a wallet. It loads up to the latest 1,000 Sepolia blocks, starting no earlier than the contract's deployment at block `12171248`. To inspect older activity, enter whole block numbers in **From block** and **To block**, then choose **Load range**. Both endpoints count toward the 1,000-block limit. For example, blocks `12239000` through `12239650` include the grant, acceptance, and revocation of demonstration License #2.
+
+The panel shows the exact range retrieved and orders events newest first. Each entry links to its transaction on Sepolia Etherscan. Request approval and the resulting grant appear separately, even when they share a transaction. An empty result means the selected range contains no matching events. **Refresh history** recalculates the recent window or reloads the selected custom range. **Recent activity** returns to the default window.
+
+The panel queries the existing public Sepolia RPC and decodes the contract's six events using the deployed ABI. RPC rate limits, outages, or unreadable logs can cause a read to fail. Use **Retry history** to repeat the read. The panel shows recorded operations independently of current license state. Expiration and read-only validity checks emit no events. Off-chain data access enforcement is a separate milestone.

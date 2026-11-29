@@ -26,6 +26,9 @@ h1 { margin-block: 0.8rem 0.4rem; font-size: clamp(2rem, 5vw, 3.25rem); line-hei
 h2 { font-size: 1.3rem; letter-spacing: -0.015em; }
 .subtle { color: var(--ink-muted); }
 
+.app-tabs { display: flex; gap: 0.5rem; margin-bottom: 1rem; }
+.tab-panel[hidden] { display: none; }
+
 .panels {
   display: grid;
   grid-template-columns: minmax(0, 1.9fr) minmax(0, 1fr);
@@ -147,3 +150,18 @@ button:disabled { opacity: 0.65; cursor: wait; }
 .validity-positive:not(:empty) { background: #e5f3eb; color: #154e3d; }
 .validity-neutral:not(:empty) { background: #edf1ee; color: #4e6058; }
 .validity-result:empty { display: none; }
+
+.audit-range-form {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  max-width: 42rem;
+  align-items: end;
+}
+.audit-coverage:not(:empty), .audit-read-error { margin-top: 1rem; }
+.audit-read-error button { margin-top: 0.55rem; }
+.audit-events { list-style: none; padding: 0; margin: 1rem 0 0; }
+.audit-events > li { padding-top: 0.85rem; border-top: 1px solid var(--line); }
+.audit-event-heading, .audit-event-details { display: flex; flex-wrap: wrap; gap: 0.45rem 1.25rem; }
+.audit-event-heading { justify-content: space-between; }
+.audit-event-details { margin-bottom: 0.55rem; }
+.audit-event-details > div { min-width: 0; max-width: 100%; }
+.audit-event-heading span, .audit-events a { font-size: 0.875rem; }

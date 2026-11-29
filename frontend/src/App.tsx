@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
+import type { KeyboardEvent } from "react";
 import { AssetPanel } from "./AssetPanel";
+import { AuditHistoryPanel } from "./AuditHistoryPanel";
 import { WalletPanel } from "./WalletPanel";
 import { LicensesPanel } from "./LicensesPanel";
 import { LicenseRequestsPanel } from "./LicenseRequestsPanel";
@@ -13,10 +15,19 @@ import { useContractTransaction } from "./hooks/useContractTransaction";
 import { useWallet } from "./hooks/useWallet";
 import { writeAvailability } from "./writeAvailability";
 
+const tabs = [
+  { id: "wallet", label: "Licensing Wallet" },
+  { id: "audit", label: "Audit History" },
+] as const;
+type TabId = typeof tabs[number]["id"];
+
 export default function App() {
   const wallet = useWallet();
   const { transaction, blocked, run, acknowledge } = useContractTransaction();
   const writeBlock = writeAvailability(wallet.pending, transaction, blocked);
+  const [selectedTab, setSelectedTab] = useState<TabId>("wallet");
+  const [focusedTab, setFocusedTab] = useState<TabId>();
+  const [auditMounted, setAuditMounted] = useState(false);
   const [read, setRead] = useState<AssetReadState>({ status: "loading" });
   const [refreshCount, setRefreshCount] = useState(0);
   const [requests, setRequests] = useState<RequestReadState>({ status: "loading" });
@@ -26,6 +37,36 @@ export default function App() {
   const [selectedAssetId, setSelectedAssetId] = useState<bigint>();
   const assets = read.status === "ready" ? read.list.assets : [];
   const selectedAsset = assets.find(({ id }) => id === selectedAssetId);
+
+  function activateTab(tab: TabId) {
+    setSelectedTab(tab);
+    if (tab === "audit") setAuditMounted(true);
+  }
+
+  function handleTabKey(event: KeyboardEvent<HTMLButtonElement>, tab: TabId) {
+    let target: TabId;
+    switch (event.key) {
+      case "Enter":
+      case " ":
+        event.preventDefault();
+        activateTab(tab);
+        return;
+      case "ArrowLeft":
+      case "ArrowRight":
+        target = tab === "wallet" ? "audit" : "wallet";
+        break;
+      case "Home":
+        target = "wallet";
+        break;
+      case "End":
+        target = "audit";
+        break;
+      default:
+        return;
+    }
+    event.preventDefault();
+    document.getElementById(`${target}-tab`)?.focus({ preventScroll: true });
+  }
 
   function refreshAssets() {
     setRead({ status: "loading" });
@@ -110,8 +151,25 @@ export default function App() {
         <h1>Personal Data Licensing Wallet</h1>
         <p className="subtle">Browse assets on Sepolia. Connect your wallet to see your requests and licenses.</p>
       </header>
+      <div className="app-tabs" role="tablist" aria-label="Wallet sections" onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) setFocusedTab(undefined);
+      }}>
+        {tabs.map(({ id, label }) => (
+          <button
+            key={id} id={`${id}-tab`} type="button" role="tab" aria-controls={`${id}-tabpanel`}
+            aria-selected={selectedTab === id} tabIndex={(focusedTab ?? selectedTab) === id ? 0 : -1}
+            className={selectedTab === id ? undefined : "button-secondary"}
+            onFocus={() => setFocusedTab(id)} onKeyDown={(event) => handleTabKey(event, id)}
+            onClick={(event) => {
+              event.currentTarget.focus({ preventScroll: true });
+              activateTab(id);
+            }}
+          >{label}</button>
+        ))}
+      </div>
       <TransactionFeedback transaction={transaction} onAcknowledge={acknowledge} />
-      <div className="panels">
+      <div id="wallet-tabpanel" className="panels tab-panel" role="tabpanel" aria-labelledby="wallet-tab"
+        hidden={selectedTab !== "wallet"} tabIndex={0}>
         <div className="panel-column">
           <AssetPanel
             read={read} requests={requests} licenses={licenses}
@@ -147,6 +205,10 @@ export default function App() {
             writeBlock={writeBlock} run={run} onConfirmed={requestConfirmed}
           />
         </div>
+      </div>
+      <div id="audit-tabpanel" className="tab-panel" role="tabpanel" aria-labelledby="audit-tab"
+        hidden={selectedTab !== "audit"} tabIndex={0}>
+        {auditMounted && <AuditHistoryPanel />}
       </div>
     </main>
   );
