@@ -5,6 +5,7 @@ export { sepolia };
 export const sepoliaChainId = numberToHex(sepolia.id);
 export const dataLicensingAddress = "0x00776a5A8F03549808Cc6090Bb95278AB47491e3";
 export const explorerAddressUrl = `${sepolia.blockExplorers.default.url}/address/`;
+export const explorerTransactionUrl = `${sepolia.blockExplorers.default.url}/tx/`;
 
 export const demoAccountLabels: Partial<Record<string, string>> = {
   "0xad5b0d21d65b8a5148b5d182ac6638bba9dcb89c": "Owner",

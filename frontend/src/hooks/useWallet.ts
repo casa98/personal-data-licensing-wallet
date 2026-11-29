@@ -107,6 +107,7 @@ export function useWallet() {
   }
 
   return {
+    provider,
     available: Boolean(provider),
     address,
     chainId,

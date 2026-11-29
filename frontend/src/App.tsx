@@ -1,14 +1,15 @@
 import { useEffect, useState } from "react";
 import { mainnet } from "viem/chains";
 import { dataLicensingAddress, demoAccountLabels, explorerAddressUrl, sepolia } from "./blockchain/config";
-import { readAssetPreview } from "./blockchain/contractReads";
+import { readAssets } from "./blockchain/contractReads";
 import { useWallet } from "./hooks/useWallet";
+import { RegisterAssetForm } from "./RegisterAssetForm";
 
-type AssetPreview = Awaited<ReturnType<typeof readAssetPreview>>;
+type AssetList = Awaited<ReturnType<typeof readAssets>>;
 type ReadState =
   | { status: "loading" }
   | { status: "error" }
-  | { status: "ready"; preview: AssetPreview };
+  | { status: "ready"; list: AssetList };
 
 function shortenAddress(address: string) {
   return `${address.slice(0, 6)}…${address.slice(-4)}`;
@@ -47,8 +48,7 @@ function CopyValue({ label, value, displayValue = value }: {
   );
 }
 
-function WalletPanel() {
-  const { available, address, chainId, pending, error, connect, switchToSepolia } = useWallet();
+function WalletPanel({ available, address, chainId, pending, error, connect, switchToSepolia }: ReturnType<typeof useWallet>) {
   const demoLabel = address ? demoAccountLabels[address.toLowerCase()] : undefined;
   const isSepolia = chainId === sepolia.id;
   const wrongNetwork = chainId !== undefined && !isSepolia;
@@ -98,15 +98,72 @@ function WalletPanel() {
   );
 }
 
-function AssetPanel() {
+function AssetCard({ asset }: { asset: AssetList["assets"][number] }) {
+  const createdAt = new Date(Number(asset.createdAt) * 1000).toISOString();
+  return (
+    <article className="asset-card">
+      <h3>Data Asset #{asset.id.toString()}</h3>
+      <dl className="asset-details">
+        <div><dt>Category</dt><dd>{asset.category}</dd></div>
+        <div>
+          <dt>Owner</dt>
+          <dd><CopyValue label="Owner address" value={asset.owner} displayValue={shortenAddress(asset.owner)} /></dd>
+        </div>
+        <div>
+          <dt>Data hash</dt>
+          <dd><CopyValue label="Data hash" value={asset.dataHash} /></dd>
+        </div>
+        <div>
+          <dt>Created at</dt>
+          <dd><time dateTime={createdAt}>{createdAt.replace("T", " ").replace(".000Z", " UTC")}</time></dd>
+        </div>
+      </dl>
+    </article>
+  );
+}
+
+function AssetPanel({ read, onRefresh }: { read: ReadState; onRefresh: () => void }) {
+  const list = read.status === "ready" ? read.list : undefined;
+  return (
+    <section className="panel asset-panel" aria-labelledby="asset-title" aria-busy={read.status === "loading"}>
+      <div className="asset-heading">
+        <h2 id="asset-title">Registered Data Assets</h2>
+        {list && (
+          <dl className="counter">
+            <dt>Next data asset ID</dt>
+            <dd>{list.nextDataAssetId.toString()}</dd>
+          </dl>
+        )}
+        {list && <button type="button" className="button-secondary" onClick={onRefresh}>Refresh assets</button>}
+      </div>
+      {read.status === "loading" && <p className="subtle" role="status">Reading from Sepolia…</p>}
+      {read.status === "error" && (
+        <>
+          <p className="error" role="alert">Could not read the DataLicensing contract on Sepolia.</p>
+          <button type="button" className="button-secondary" onClick={onRefresh}>Retry read</button>
+        </>
+      )}
+      {list?.assets.length === 0 && <p className="subtle">No data assets have been registered yet.</p>}
+      {list?.assets.map((asset) => <AssetCard key={asset.id.toString()} asset={asset} />)}
+    </section>
+  );
+}
+
+export default function App() {
+  const wallet = useWallet();
   const [read, setRead] = useState<ReadState>({ status: "loading" });
-  const [attempt, setAttempt] = useState(0);
+  const [refreshCount, setRefreshCount] = useState(0);
+
+  function refreshAssets() {
+    setRead({ status: "loading" });
+    setRefreshCount((count) => count + 1);
+  }
 
   useEffect(() => {
     let active = true;
-    void readAssetPreview().then(
-      (preview) => {
-        if (active) setRead({ status: "ready", preview });
+    void readAssets().then(
+      (list) => {
+        if (active) setRead({ status: "ready", list });
       },
       () => {
         if (active) setRead({ status: "error" });
@@ -115,57 +172,8 @@ function AssetPanel() {
     return () => {
       active = false;
     };
-  }, [attempt]);
+  }, [refreshCount]);
 
-  const preview = read.status === "ready" ? read.preview : undefined;
-  const asset = preview?.asset;
-  const createdAt = asset ? new Date(Number(asset.createdAt) * 1000).toISOString() : undefined;
-
-  return (
-    <section className="panel asset-panel" aria-labelledby="asset-title" aria-busy={read.status === "loading"}>
-      <div className="asset-heading">
-        <h2 id="asset-title">Data Asset #1</h2>
-        {preview && (
-          <dl className="counter">
-            <dt>Next data asset ID</dt>
-            <dd>{preview.nextDataAssetId.toString()}</dd>
-          </dl>
-        )}
-      </div>
-      {read.status === "loading" && <p className="subtle" role="status">Reading from Sepolia…</p>}
-      {read.status === "error" && (
-        <>
-          <p className="error" role="alert">Could not read the DataLicensing contract on Sepolia.</p>
-          <button type="button" className="button-secondary" onClick={() => {
-            setRead({ status: "loading" });
-            setAttempt((current) => current + 1);
-          }}>Retry read</button>
-        </>
-      )}
-      {preview && !asset && <p className="subtle">Data Asset #1 has yet to be registered.</p>}
-      {asset && (
-        <dl className="asset-details">
-          <div><dt>Asset ID</dt><dd>{asset.id.toString()}</dd></div>
-          <div><dt>Category</dt><dd>{asset.category}</dd></div>
-          <div className="full-row">
-            <dt>Owner</dt>
-            <dd><CopyValue label="Owner address" value={asset.owner} displayValue={shortenAddress(asset.owner)} /></dd>
-          </div>
-          <div className="full-row">
-            <dt>Data hash</dt>
-            <dd><CopyValue label="Data hash" value={asset.dataHash} /></dd>
-          </div>
-          <div className="full-row">
-            <dt>Created at</dt>
-            <dd><time dateTime={createdAt}>{createdAt?.replace("T", " ").replace(".000Z", " UTC")}</time></dd>
-          </div>
-        </dl>
-      )}
-    </section>
-  );
-}
-
-export default function App() {
   return (
     <main className="layout">
       <header className="page-header">
@@ -174,11 +182,19 @@ export default function App() {
           <a href={`${explorerAddressUrl}${dataLicensingAddress}`}>View contract on Etherscan ↗</a>
         </div>
         <h1>Personal Data Licensing Wallet</h1>
-        <p className="subtle">View the registered asset on Sepolia. Public reads work without a wallet.</p>
+        <p className="subtle">Browse registered assets on Sepolia without connecting a wallet.</p>
       </header>
       <div className="panels">
-        <AssetPanel />
-        <WalletPanel />
+        <AssetPanel read={read} onRefresh={refreshAssets} />
+        <div className="wallet-column">
+          <WalletPanel {...wallet} />
+          <RegisterAssetForm
+            provider={wallet.provider}
+            address={wallet.address}
+            chainId={wallet.chainId}
+            onConfirmed={refreshAssets}
+          />
+        </div>
       </div>
     </main>
   );
