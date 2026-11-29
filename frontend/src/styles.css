@@ -55,7 +55,7 @@ dt + dd { margin-top: 0.25rem; }
 code { color: #25463b; font-size: 0.875rem; overflow-wrap: anywhere; }
 
 .wallet-details { margin-block: 1.15rem; display: grid; gap: 0.85rem; }
-.wallet-column { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+.panel-column { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; }
 .wallet-account-label {
   font-size: 0.75rem;
   font-weight: 700;
@@ -76,6 +76,7 @@ code { color: #25463b; font-size: 0.875rem; overflow-wrap: anywhere; }
 }
 .badge-warning { color: #74430b; background: #fff0d9; }
 .badge-neutral { color: #4e6058; background: #edf1ee; }
+.badge-rejected { color: #8d281e; background: #fce8e6; }
 
 button {
   border: 1px solid var(--accent);
@@ -100,7 +101,7 @@ button:disabled { opacity: 0.65; cursor: wait; }
 .registration-panel > .subtle { margin-top: 0.4rem; }
 .registration-form { display: grid; gap: 0.85rem; margin-top: 1rem; }
 .registration-form label { display: grid; gap: 0.3rem; font-size: 0.875rem; font-weight: 600; }
-.registration-form input {
+.registration-form :is(input, select) {
   width: 100%;
   min-width: 0;
   padding: 0.5rem;
@@ -110,7 +111,30 @@ button:disabled { opacity: 0.65; cursor: wait; }
   font: inherit;
 }
 .registration-form button { justify-self: start; }
+.selected-asset { margin-top: 0.4rem; overflow-wrap: anywhere; }
+.request-heading { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.35rem 0.65rem; }
+.request-actions { margin-top: 0.75rem; }
 
 @media (max-width: 49rem) {
   .panels { grid-template-columns: minmax(0, 1fr); }
+}
+
+.account-address { display: inline-grid; min-width: 0; overflow-wrap: anywhere; }
+.transaction-panel { margin-bottom: 1rem; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.registration-form :disabled { opacity: 0.65; }
+.asset-card h3 { overflow-wrap: anywhere; }
+
+.request-group + .request-group { margin-top: 1.5rem; }
+.request-group > h3 { margin-top: 0; }
+
+.request-panel { container-type: inline-size; }
+.request-panel .asset-card + .asset-card {
+  margin-top: 3rem;
+}
+.request-details > div { min-width: 0; }
+
+@container (min-width: 26rem) {
+  .request-details { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 1rem; }
+  .request-detail-wide { grid-column: 1 / -1; }
 }

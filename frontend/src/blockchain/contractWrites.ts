@@ -10,10 +10,11 @@ import {
 import type { Address, EIP1193Provider, Hash } from "viem";
 import { simulateContract, waitForTransactionReceipt } from "viem/actions";
 import { dataLicensingAbi } from "./abi";
+import type { LicensePurpose } from "./config";
 import { dataLicensingAddress, sepolia } from "./config";
 import { publicClient } from "./publicClient";
 
-function registrationError(error: unknown, fallback: string) {
+function transactionError(error: unknown, fallback: string) {
   const isRejection = (cause: unknown) =>
     typeof cause === "object" && cause !== null && "code" in cause && cause.code === 4001;
   if (isRejection(error) || (error instanceof BaseError && error.walk(isRejection))) {
@@ -28,29 +29,32 @@ function registrationError(error: unknown, fallback: string) {
       return new Error(`Contract reverted: ${revert.reason}`, { cause: error });
     }
     if (error.walk((cause) => cause instanceof InsufficientFundsError)) {
-      return new Error("This account has insufficient Sepolia ETH to register an asset.", { cause: error });
+      return new Error("This account has insufficient Sepolia ETH for the transaction.", { cause: error });
     }
   }
   return new Error(fallback, { cause: error });
 }
 
-export async function submitAssetRegistration({
-  provider, account, dataHash, category, onWalletConfirmation,
-}: {
+type PreparedWrite = (client: ReturnType<typeof createSepoliaWalletClient>) => Promise<Hash>;
+
+type WalletWrite = {
   provider: EIP1193Provider;
   account: Address;
-  dataHash: Hash;
-  category: string;
   onWalletConfirmation: () => void;
-}) {
-  const { request } = await simulateContract(publicClient, {
-    abi: dataLicensingAbi,
-    address: dataLicensingAddress,
-    functionName: "registerDataAsset",
-    args: [dataHash, category],
-    account,
-  }).catch((error: unknown) => {
-    throw registrationError(error, "Could not simulate registration on Sepolia. Please try again.");
+};
+
+const contract = { abi: dataLicensingAbi, address: dataLicensingAddress } as const;
+
+function createSepoliaWalletClient(provider: EIP1193Provider) {
+  return createWalletClient({ chain: sepolia, transport: custom(provider, { retryCount: 0 }) });
+}
+
+async function submitContractWrite(
+  { provider, account, onWalletConfirmation }: WalletWrite,
+  simulate: () => Promise<PreparedWrite>,
+) {
+  const preparedWrite = await simulate().catch((error: unknown) => {
+    throw transactionError(error, "Could not simulate the transaction on Sepolia. Please try again.");
   });
 
   const [[selectedAccount], chainId] = await Promise.all([
@@ -63,14 +67,51 @@ export async function submitAssetRegistration({
     throw new Error("The MetaMask account or network changed. Check the selected account and Sepolia, then try again.");
   }
 
-  const walletClient = createWalletClient({ chain: sepolia, transport: custom(provider, { retryCount: 0 }) });
+  const walletClient = createSepoliaWalletClient(provider);
   onWalletConfirmation();
-  return walletClient.writeContract({ ...request, account, chain: sepolia }).catch((error: unknown) => {
-    throw registrationError(error, "MetaMask could not submit the registration. Check your wallet activity before retrying.");
+  return preparedWrite(walletClient).catch((error: unknown) => {
+    throw transactionError(error, "MetaMask could not submit the transaction. Check your wallet activity before retrying.");
   });
 }
 
-export async function confirmAssetRegistration(hash: Hash, onHashChanged: (hash: Hash) => void) {
+export function submitAssetRegistration({ dataHash, category, ...wallet }: WalletWrite & {
+  dataHash: Hash;
+  category: string;
+}) {
+  return submitContractWrite(wallet, async () => {
+    const { request } = await simulateContract(publicClient, {
+      ...contract, functionName: "registerDataAsset", args: [dataHash, category], account: wallet.account,
+    });
+    return (client) => client.writeContract({ ...request, account: wallet.account, chain: sepolia });
+  });
+}
+
+export function submitLicenseRequest({ assetId, purpose, duration, ...wallet }: WalletWrite & {
+  assetId: bigint;
+  purpose: LicensePurpose;
+  duration: bigint;
+}) {
+  return submitContractWrite(wallet, async () => {
+    const { request } = await simulateContract(publicClient, {
+      ...contract, functionName: "requestLicense", args: [assetId, purpose, duration], account: wallet.account,
+    });
+    return (client) => client.writeContract({ ...request, account: wallet.account, chain: sepolia });
+  });
+}
+
+export function submitLicenseReview({ requestId, approve, ...wallet }: WalletWrite & {
+  requestId: bigint;
+  approve: boolean;
+}) {
+  return submitContractWrite(wallet, async () => {
+    const { request } = await simulateContract(publicClient, {
+      ...contract, functionName: "reviewLicenseRequest", args: [requestId, approve], account: wallet.account,
+    });
+    return (client) => client.writeContract({ ...request, account: wallet.account, chain: sepolia });
+  });
+}
+
+export async function confirmContractTransaction(hash: Hash, onHashChanged: (hash: Hash) => void) {
   const replacement: { reason?: "cancelled" | "replaced" } = {};
   const receipt = await waitForTransactionReceipt(publicClient, {
     hash,

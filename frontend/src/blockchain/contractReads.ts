@@ -25,3 +25,22 @@ export async function readAssets() {
 
   return { nextDataAssetId, assets };
 }
+
+export async function readLicenseRequests() {
+  const nextRequestId = await readContract(publicClient, {
+    ...contract, functionName: "nextRequestId",
+  });
+
+  const reads = [];
+  for (let requestId = 1n; requestId < nextRequestId; requestId++) {
+    reads.push(readContract(publicClient, {
+      ...contract, functionName: "licenseRequests", args: [requestId],
+    }));
+  }
+
+  return (await Promise.all(reads))
+    .filter(([id]) => id !== 0n)
+    .map(([id, dataAssetId, requester, purpose, requestedDuration, status, createdAt]) => ({
+      id, dataAssetId, requester, purpose, requestedDuration, status, createdAt,
+    }));
+}

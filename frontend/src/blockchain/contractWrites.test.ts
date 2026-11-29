@@ -3,7 +3,9 @@ import { decodeFunctionData, encodeErrorResult, encodeFunctionResult, parseAbi }
 import type { EIP1193Provider, Hex } from "viem";
 import { dataLicensingAbi } from "./abi";
 import { dataLicensingAddress, sepoliaChainId } from "./config";
-import { confirmAssetRegistration, submitAssetRegistration } from "./contractWrites";
+import {
+  confirmContractTransaction, submitAssetRegistration, submitLicenseRequest, submitLicenseReview,
+} from "./contractWrites";
 
 const publicRequest = vi.hoisted(() => vi.fn());
 const waitForReceipt = vi.hoisted(() => vi.fn<(
@@ -119,6 +121,42 @@ it("reports a rejected MetaMask transaction", async () => {
   expect(request.mock.calls.filter(([call]) => call.method === "eth_sendTransaction")).toHaveLength(1);
 });
 
+it("simulates and sends the selected asset, purpose, and duration in seconds", async () => {
+  const { provider, request } = stubProvider();
+  publicRequest.mockResolvedValue(encodeFunctionResult({
+    abi: dataLicensingAbi, functionName: "requestLicense", result: 2n,
+  }));
+
+  await expect(submitLicenseRequest({
+    provider, account: owner, assetId: 3n, purpose: 2, duration: 604_800n, onWalletConfirmation: vi.fn(),
+  })).resolves.toBe(transactionHash);
+  const simulated = publicRequest.mock.calls[0]?.[0];
+  const sent = request.mock.lastCall?.[0];
+  expect(simulated).toMatchObject({
+    method: "eth_call", params: [{ from: owner, to: dataLicensingAddress, data: sent?.params?.[0].data }, "latest"],
+  });
+  expect(decodeFunctionData({ abi: dataLicensingAbi, data: sent!.params![0].data! })).toEqual({
+    functionName: "requestLicense", args: [3n, 2, 604_800n],
+  });
+});
+
+it.each([true, false])("simulates and sends review with approve=%s", async (approve) => {
+  const { provider, request } = stubProvider();
+  publicRequest.mockResolvedValue("0x");
+
+  await expect(submitLicenseReview({
+    provider, account: owner, requestId: 2n, approve, onWalletConfirmation: vi.fn(),
+  })).resolves.toBe(transactionHash);
+  const sent = request.mock.lastCall?.[0];
+  expect(publicRequest.mock.calls[0]?.[0]).toMatchObject({
+    method: "eth_call", params: [{ from: owner, to: dataLicensingAddress, data: sent?.params?.[0].data }, "latest"],
+  });
+  expect(decodeFunctionData({ abi: dataLicensingAbi, data: sent!.params![0].data! })).toEqual({
+    functionName: "reviewLicenseRequest", args: [2n, approve],
+  });
+  expect(request.mock.calls.filter(([call]) => call.method === "eth_sendTransaction")).toHaveLength(1);
+});
+
 it.each(["repriced", "cancelled", "replaced"] as const)("forwards the hash of a %s transaction", async (reason) => {
   const newTransactionHash = `0x${"cd".repeat(32)}` as const;
   const onHashChanged = vi.fn();
@@ -128,7 +166,7 @@ it.each(["repriced", "cancelled", "replaced"] as const)("forwards the hash of a 
     return { transactionHash: newTransactionHash, status: "success" };
   });
 
-  await expect(confirmAssetRegistration(transactionHash, onHashChanged)).resolves.toEqual({
+  await expect(confirmContractTransaction(transactionHash, onHashChanged)).resolves.toEqual({
     transactionHash: newTransactionHash,
     status: "success",
     replacementReason: reason === "repriced" ? undefined : reason,

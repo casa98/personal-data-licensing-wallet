@@ -33,7 +33,7 @@ A typical workflow is:
 - Viem
 - Node.js
 
-The Vite frontend reads Data Asset #1 from Sepolia and connects to MetaMask. See the [frontend setup guide](frontend/README.md).
+The Vite frontend browses and registers assets on Sepolia, connects to MetaMask, submits license requests, displays incoming and outgoing requests for the connected account, and lets asset owners approve or reject pending requests. Approval creates a license automatically. Frontend license acceptance, revocation, and validity checking are planned for later milestones. See the [frontend setup guide](frontend/README.md).
 
 ## Current Implementation
 
@@ -66,3 +66,5 @@ Run the tests:
 ```bash
 npx hardhat test
 ```
+
+The frontend prevents self-requests and duplicate pending requests based on the latest retrieved state. These are frontend workflow restrictions. The contract permits both operations. Public asset browsing works without a wallet.
