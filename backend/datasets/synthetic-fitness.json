@@ -1,0 +1,10 @@
+{
+  "synthetic": true,
+  "description": "Fictional daily fitness records for the licensing wallet demonstration.",
+  "records": [
+    { "date": "2026-10-05", "steps": 7420, "sleepHours": 7.5, "activeMinutes": 38 },
+    { "date": "2026-10-06", "steps": 9312, "sleepHours": 7.1, "activeMinutes": 52 },
+    { "date": "2026-10-07", "steps": 4856, "sleepHours": 8.0, "activeMinutes": 24 },
+    { "date": "2026-10-08", "steps": 8467, "sleepHours": 7.8, "activeMinutes": 45 }
+  ]
+}

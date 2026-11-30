@@ -35,3 +35,4 @@
 
 # Backend secrets
 /backend/.env*
+!/backend/.env.example

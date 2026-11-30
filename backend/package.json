@@ -10,11 +10,15 @@
     "dev": "node --watch --env-file-if-exists=.env src/server.ts",
     "build": "tsc",
     "start": "node --env-file-if-exists=.env dist/server.js",
-    "test": "vitest run"
+    "test": "vitest run",
+    "db:init": "docker compose exec -T db sh -c 'psql -X -v ON_ERROR_STOP=1 -U \"$POSTGRES_USER\" -d \"$POSTGRES_DB\"' < db/schema.sql",
+    "dataset:hash": "node src/hash-dataset.ts",
+    "dataset:store": "node --env-file-if-exists=.env src/store-dataset.ts"
   },
   "dependencies": {
     "express": "^5.1.0",
-    "pg": "^8.16.0"
+    "pg": "^8.16.0",
+    "viem": "2.58.2"
   },
   "devDependencies": {
     "@types/express": "^5.0.0",
