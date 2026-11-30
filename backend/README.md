@@ -52,7 +52,7 @@ curl -i http://127.0.0.1:3001/health
 
 The expected sequence is HTTP `200` with `{"status":"ok","database":"up"}`, HTTP `503` with `{"status":"unavailable","database":"down"}`, and HTTP `200` again on the same backend process. Adjust the URL if you changed `PORT`.
 
-Run `npm test` for the health and dataset tests. The automated tests use controlled database and blockchain responses and work without Docker.
+Run `npm test` for the health, dataset, and wallet authentication tests. They work without Docker, MetaMask, or live Sepolia access.
 
 Stop the backend with Ctrl+C and run `docker compose stop db` to stop PostgreSQL and preserve its named volume.
 
@@ -94,4 +94,39 @@ SQL
 
 Find the row for your confirmed ID and compare its digest with the file digest and the on-chain hash. `BYTEA` preserves the original bytes, including whitespace and line endings. `NUMERIC(78,0)` stores the entire positive `uint256` range exactly. The command validates the ID as `bigint` and sends it to PostgreSQL as a decimal string.
 
-A matching digest verifies that the bytes match the registered hash. Dataset ownership and the authenticity of its contents require separate evidence. Wallet authentication and license-based authorization for dataset delivery are later milestones.
+A matching digest verifies that the bytes match the registered hash. Dataset ownership and the authenticity of its contents require separate evidence.
+
+## Request a wallet authentication challenge
+
+With the backend running, post a license ID as a positive decimal `uint256` string and the address you intend to sign with. The endpoint validates the address with Viem and uses its checksum form in the message. The example below requests a challenge for license 42. Use your own wallet address when prompted.
+
+```sh
+read -r WALLET_ADDRESS
+curl -i http://127.0.0.1:3001/auth/challenge \
+  -H 'Content-Type: application/json' \
+  -d "{\"licenseId\":\"42\",\"address\":\"$WALLET_ADDRESS\"}"
+```
+
+| HTTP status | Response |
+| --- | --- |
+| `201 Created` | `challengeId`, `message`, and `expiresAt` with `Cache-Control: no-store` |
+| `400 Bad Request` | `{"error":"invalid_input"}` for invalid fields or `{"error":"invalid_json"}` for malformed JSON |
+| `413 Content Too Large` | `{"error":"body_too_large"}` for JSON bodies over 1 KiB |
+| `429 Too Many Requests` | `{"error":"challenge_capacity"}` when all 500 slots are occupied |
+
+The wallet signs the exact UTF-8 `message` with MetaMask `personal_sign`. The message uses LF line breaks and has no trailing newline.
+
+```text
+Personal Data Licensing Wallet
+Operation: dataset:access
+License ID: {licenseId}
+Wallet address: {address}
+Chain ID: 11155111
+Contract: 0x00776a5A8F03549808Cc6090Bb95278AB47491e3
+Challenge ID: {challengeId}
+Expires at: {expiresAt}
+```
+
+The challenge ID is a 32-byte random nonce encoded in lowercase hex. The expiry is in UTC ISO 8601 with milliseconds. The verifier is internal. It checks the expected license and operation, recovers the signer from the server-stored message, and requires a match with the bound wallet address. A well-formed signature for the expected context consumes the challenge before recovery, including when recovery fails. Malformed signatures and context mismatches leave an otherwise live challenge available. A challenge must be live both before and after recovery.
+
+Challenges expire after five minutes. Issuance clears expired entries before checking capacity. The in-memory store is for a single backend process, and restarting it loses all outstanding challenges. The capacity limit bounds memory use. A caller can still fill all slots, so the limit alone offers limited abuse protection. This flow supports externally owned accounts. Challenge issuance checks the input format. License validity and the decision to deliver a dataset belong to the next milestone.

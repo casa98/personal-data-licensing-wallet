@@ -1,17 +1,10 @@
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { basename } from "node:path";
-
-const maxAssetId = (1n << 256n) - 1n;
+import { parsePositiveUint256 } from "./ids.ts";
 
 export function parseAssetId(value: string): bigint {
-  if (!/^[1-9][0-9]{0,77}$/.test(value)) {
-    throw new Error("Asset ID must be a positive decimal integer without leading zeros");
-  }
-
-  const assetId = BigInt(value);
-  if (assetId > maxAssetId) throw new Error("Asset ID exceeds the uint256 maximum");
-  return assetId;
+  return parsePositiveUint256(value, "Asset ID");
 }
 
 export function hashDataset(content: Uint8Array): `0x${string}` {

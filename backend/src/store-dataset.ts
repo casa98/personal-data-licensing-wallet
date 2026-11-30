@@ -1,7 +1,7 @@
 import { createPublicClient, http, parseAbi } from "viem";
-import { sepolia } from "viem/chains";
 import { storeDataset } from "./datasets.ts";
 import { createPool } from "./db.ts";
+import { dataLicensingAddress, sepolia } from "./sepolia.ts";
 
 // Getter signature from the checked-in Sepolia deployment artifact.
 const abi = parseAbi([
@@ -11,7 +11,7 @@ const client = createPublicClient({ chain: sepolia, transport: http() });
 
 async function readAsset(assetId: bigint) {
   const [id, , dataHash] = await client.readContract({
-    address: "0x00776a5A8F03549808Cc6090Bb95278AB47491e3",
+    address: dataLicensingAddress,
     abi,
     functionName: "dataAssets",
     args: [assetId],
