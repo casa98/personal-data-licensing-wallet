@@ -32,3 +32,6 @@
 
 # MacOS files
 .DS_Store
+
+# Backend secrets
+/backend/.env*
