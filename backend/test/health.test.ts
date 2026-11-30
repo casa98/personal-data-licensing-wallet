@@ -9,7 +9,12 @@ describe("GET /health", () => {
   let url: string;
 
   beforeAll(async () => {
-    server = createApp(checkDatabase).listen(0, "127.0.0.1");
+    server = createApp(checkDatabase, {
+      readLicense: async () => ({ id: 0n, dataAssetId: 0n }),
+      isLicenseValid: async () => false,
+      readAsset: async () => ({ id: 0n, dataHash: "" }),
+      readDataset: async () => null,
+    }).listen(0, "127.0.0.1");
     await once(server, "listening");
     const address = server.address();
     if (!address || typeof address === "string") throw new Error("No HTTP port assigned");

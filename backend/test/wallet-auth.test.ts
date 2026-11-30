@@ -168,7 +168,12 @@ describe("POST /auth/challenge", () => {
   let url: string;
 
   beforeAll(async () => {
-    server = createApp(async () => {}).listen(0, "127.0.0.1");
+    server = createApp(async () => {}, {
+      readLicense: async () => ({ id: 0n, dataAssetId: 0n }),
+      isLicenseValid: async () => false,
+      readAsset: async () => ({ id: 0n, dataHash: "" }),
+      readDataset: async () => null,
+    }).listen(0, "127.0.0.1");
     await once(server, "listening");
     const address = server.address();
     if (!address || typeof address === "string") throw new Error("No HTTP port assigned");
@@ -182,8 +187,8 @@ describe("POST /auth/challenge", () => {
     });
   });
 
-  function post(body: string) {
-    return fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body });
+  function post(body: string, contentType = "application/json") {
+    return fetch(url, { method: "POST", headers: { "Content-Type": contentType }, body });
   }
 
   it("returns a non-cacheable challenge", async () => {
@@ -201,11 +206,14 @@ describe("POST /auth/challenge", () => {
   it.each([
     { body: "{}", status: 400, error: "invalid_input" },
     { body: "{", status: 400, error: "invalid_json" },
+    { body: "{}", contentType: "application/json; charset=bogus", status: 400, error: "invalid_json" },
     { body: JSON.stringify({ address: "a".repeat(1024) }), status: 413, error: "body_too_large" },
-  ])("returns HTTP $status for $error", async ({ body, status, error }) => {
-    const response = await post(body);
+  ])("returns HTTP $status for $error", async ({ body, contentType, status, error }) => {
+    const response = await post(body, contentType);
 
     expect(response.status).toBe(status);
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(response.headers.get("content-type")).toMatch(/^application\/json/);
     expect(await response.json()).toEqual({ error });
   });
 });

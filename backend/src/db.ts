@@ -1,4 +1,5 @@
 import pg from "pg";
+import type { Pool } from "pg";
 
 export function readPort(name: string, fallback: number) {
   const value = process.env[name] || String(fallback);
@@ -27,4 +28,12 @@ export function createPool() {
 
   pool.on("error", () => console.error("An idle PostgreSQL connection was lost"));
   return pool;
+}
+
+export async function readStoredDataset(pool: Pool, assetId: bigint) {
+  const { rows } = await pool.query<{ filename: string; content: Buffer }>(
+    "SELECT filename, content FROM datasets WHERE asset_id = $1",
+    [assetId.toString()],
+  );
+  return rows[0] ?? null;
 }

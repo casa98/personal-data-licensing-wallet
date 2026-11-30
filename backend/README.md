@@ -1,6 +1,6 @@
 # Personal Data Licensing Wallet backend
 
-The backend runs an Express server on the development machine and PostgreSQL in Docker Compose. `GET /health` runs `SELECT 1` through the PostgreSQL connection pool. Local commands initialize dataset storage and verify files against hashes registered on Sepolia.
+The backend runs an Express server on the development machine and PostgreSQL in Docker Compose. `GET /health` runs `SELECT 1` through the PostgreSQL connection pool. Local commands initialize dataset storage and verify files against hashes registered on Sepolia. The download endpoint checks wallet identity, license validity, and dataset integrity before returning the stored bytes.
 
 ## Local setup
 
@@ -52,7 +52,7 @@ curl -i http://127.0.0.1:3001/health
 
 The expected sequence is HTTP `200` with `{"status":"ok","database":"up"}`, HTTP `503` with `{"status":"unavailable","database":"down"}`, and HTTP `200` again on the same backend process. Adjust the URL if you changed `PORT`.
 
-Run `npm test` for the health, dataset, and wallet authentication tests. They work without Docker, MetaMask, or live Sepolia access.
+Run `npm test` for the health, dataset storage, authentication, and download tests. They work without Docker, MetaMask, or live Sepolia access.
 
 Stop the backend with Ctrl+C and run `docker compose stop db` to stop PostgreSQL and preserve its named volume.
 
@@ -110,9 +110,10 @@ curl -i http://127.0.0.1:3001/auth/challenge \
 | HTTP status | Response |
 | --- | --- |
 | `201 Created` | `challengeId`, `message`, and `expiresAt` with `Cache-Control: no-store` |
-| `400 Bad Request` | `{"error":"invalid_input"}` for invalid fields or `{"error":"invalid_json"}` for malformed JSON |
+| `400 Bad Request` | `{"error":"invalid_input"}` for invalid fields or `{"error":"invalid_json"}` for an unreadable JSON body |
 | `413 Content Too Large` | `{"error":"body_too_large"}` for JSON bodies over 1 KiB |
 | `429 Too Many Requests` | `{"error":"challenge_capacity"}` when all 500 slots are occupied |
+| `500 Internal Server Error` | `{"error":"internal_error"}` for an unexpected backend failure |
 
 The wallet signs the exact UTF-8 `message` with MetaMask `personal_sign`. The message uses LF line breaks and has no trailing newline.
 
@@ -129,4 +130,40 @@ Expires at: {expiresAt}
 
 The challenge ID is a 32-byte random nonce encoded in lowercase hex. The expiry is in UTC ISO 8601 with milliseconds. The verifier is internal. It checks the expected license and operation, recovers the signer from the server-stored message, and requires a match with the bound wallet address. A well-formed signature for the expected context consumes the challenge before recovery, including when recovery fails. Malformed signatures and context mismatches leave an otherwise live challenge available. A challenge must be live both before and after recovery.
 
-Challenges expire after five minutes. Issuance clears expired entries before checking capacity. The in-memory store is for a single backend process, and restarting it loses all outstanding challenges. The capacity limit bounds memory use. A caller can still fill all slots, so the limit alone offers limited abuse protection. This flow supports externally owned accounts. Challenge issuance checks the input format. License validity and the decision to deliver a dataset belong to the next milestone.
+Challenges expire after five minutes. Issuance clears expired entries before checking capacity. The in-memory store is for a single backend process, and restarting it loses all outstanding challenges. The capacity limit bounds memory use. A caller can still fill all slots, so the limit alone offers limited abuse protection. This flow supports externally owned accounts. License validity is checked when the signed challenge is submitted for a download.
+
+## Download a licensed dataset
+
+Request a challenge for the license and sign the exact `message` returned. Send it to the same backend process with `POST /licenses/<licenseId>/dataset`. The URL license ID must match the challenge and be a positive decimal `uint256` string. The JSON body is limited to 1 KiB and carries the challenge ID and a standard `0x`-prefixed 65-byte `personal_sign` signature.
+
+```json
+{
+  "challengeId": "<64 lowercase hex characters>",
+  "signature": "<0x-prefixed signature>"
+}
+```
+
+The backend recovers the wallet address from the signature and reads the license on Sepolia to obtain its asset ID. It calls `isLicenseValid` once with the recovered signer. On approval it reads the registered asset, fetches the stored `BYTEA` from PostgreSQL, and compares the SHA-256 of those exact bytes with the on-chain hash. Each attempt uses fresh reads at `latest`. A challenge remains consumed after a downstream failure, so request and sign a fresh one to retry.
+
+HTTP `200 OK` returns the original binary bytes with `Content-Type: application/octet-stream`, `Content-Disposition: attachment` with a sanitized filename, and `X-Content-Type-Options: nosniff`. All download responses include `Cache-Control: no-store`. Errors return only a JSON `error` code.
+
+| HTTP status | Error code | Cause |
+| --- | --- | --- |
+| `400 Bad Request` | `invalid_request` | Invalid license ID, unreadable JSON body, or missing or malformed credentials |
+| `401 Unauthorized` | `authentication_failed` | Invalid signature, wrong signer or context, or an unavailable challenge |
+| `403 Forbidden` | `access_denied` | The license is missing or inconsistent, or the contract denies access |
+| `404 Not Found` | `dataset_not_found` | The linked asset or its stored dataset cannot be found |
+| `413 Content Too Large` | `body_too_large` | The JSON body exceeds 1 KiB |
+| `500 Internal Server Error` | `dataset_integrity_failed` | The stored bytes fail the SHA-256 check |
+| `500 Internal Server Error` | `internal_error` | An unexpected backend failure occurred |
+| `503 Service Unavailable` | `dependency_unavailable` | A Sepolia or PostgreSQL read failed |
+
+From `backend/`, run the complete HTTP flow using ephemeral test wallets and controlled dependency responses. The tests sign real messages offline and require no wallet credentials, Docker, or Sepolia access.
+
+```sh
+npm test -- test/dataset-access.test.ts
+```
+
+Authorization reflects the blockchain state observed when the backend checks validity. Revocation or expiry may occur before the response finishes because the blockchain check and off-chain delivery are separate operations. Revocation prevents future downloads once the backend observes it. Previously downloaded copies remain with their recipients.
+
+The backend is the trusted access gateway. Direct access to its database or filesystem bypasses the license check, and the gateway cannot enforce the consumer's declared purpose after delivery.

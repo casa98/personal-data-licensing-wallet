@@ -1,11 +1,17 @@
 import { createApp } from "./app.ts";
-import { createPool, readPort } from "./db.ts";
+import { isLicenseValid, readAsset, readLicense } from "./contract-reads.ts";
+import { createPool, readPort, readStoredDataset } from "./db.ts";
 
 const host = "127.0.0.1";
 const port = readPort("PORT", 3001);
 const pool = createPool();
 
-const app = createApp(() => pool.query("SELECT 1"));
+const app = createApp(() => pool.query("SELECT 1"), {
+  readLicense,
+  isLicenseValid,
+  readAsset,
+  readDataset: (assetId) => readStoredDataset(pool, assetId),
+});
 const server = app.listen(port, host, (error) => {
   if (error) {
     console.error(`Could not listen on ${host}:${port}`, error.message);

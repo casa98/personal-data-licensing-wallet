@@ -4,7 +4,7 @@ import type { Address } from "viem";
 import { parsePositiveUint256 } from "./ids.ts";
 import { dataLicensingAddress, sepolia } from "./sepolia.ts";
 
-const operation = "dataset:access";
+export const datasetAccessOperation = "dataset:access";
 const challengeTtlMs = 5 * 60 * 1000;
 const maxOutstandingChallenges = 500;
 
@@ -12,7 +12,7 @@ type Challenge = {
   message: string;
   address: Address;
   licenseId: bigint;
-  operation: typeof operation;
+  operation: typeof datasetAccessOperation;
   expiresAtMs: number;
 };
 
@@ -45,7 +45,7 @@ export function createWalletAuth() {
     const expiresAt = new Date(expiresAtMs).toISOString();
     const message = [
       "Personal Data Licensing Wallet",
-      `Operation: ${operation}`,
+      `Operation: ${datasetAccessOperation}`,
       `License ID: ${licenseId}`,
       `Wallet address: ${address}`,
       `Chain ID: ${sepolia.id}`,
@@ -54,7 +54,7 @@ export function createWalletAuth() {
       `Expires at: ${expiresAt}`,
     ].join("\n");
 
-    challenges.set(challengeId, { message, address, licenseId, operation, expiresAtMs });
+    challenges.set(challengeId, { message, address, licenseId, operation: datasetAccessOperation, expiresAtMs });
     return { ok: true, challenge: { challengeId, message, expiresAt } } as const;
   }
 
@@ -72,7 +72,7 @@ export function createWalletAuth() {
     }
 
     if (challenge.licenseId !== expected.licenseId || challenge.operation !== expected.operation) return null;
-    if (typeof signature !== "string" || !isMessageSignature(signature)) return null;
+    if (!isMessageSignature(signature)) return null;
 
     // Consume synchronously before recovery so concurrent calls cannot reuse the challenge.
     challenges.delete(challengeId);
@@ -90,6 +90,6 @@ export function createWalletAuth() {
   return { issueChallenge, verifyChallenge };
 }
 
-function isMessageSignature(value: string): value is `0x${string}` {
-  return /^0x[0-9a-fA-F]{130}$/.test(value);
+export function isMessageSignature(value: unknown): value is `0x${string}` {
+  return typeof value === "string" && /^0x[0-9a-fA-F]{130}$/.test(value);
 }
