@@ -82,7 +82,8 @@ async function renderApp() {
 
 function findButton(label: string) {
   return Array.from(container.querySelectorAll("button")).find(
-    (element) => element.textContent?.trim() === label || element.getAttribute("aria-label") === label,
+    (element) => !element.closest("[hidden], details:not([open])") &&
+      (element.textContent?.trim() === label || element.getAttribute("aria-label") === label),
   );
 }
 
@@ -90,6 +91,18 @@ async function clickButton(label: string) {
   const button = findButton(label);
   expect(button).toBeDefined();
   await act(async () => button?.click());
+}
+
+async function openDetails(details: HTMLDetailsElement) {
+  expect(details.open).toBe(false);
+  await act(async () => details.querySelector("summary")!.click());
+  expect(details.open).toBe(true);
+}
+
+async function followLink(selector: string) {
+  const link = container.querySelector<HTMLAnchorElement>(selector)!;
+  expect(link.closest("[hidden]")).toBeNull();
+  await act(async () => link.click());
 }
 
 function setInput(name: string, value: string) {
@@ -109,10 +122,20 @@ it("renders multiple public assets and the counter without MetaMask", async () =
   expect(container.textContent).toContain("Health and fitness");
   expect(container.textContent).toContain("Demo category");
   expect(container.textContent).toContain("Data Asset #2");
-  expect(container.querySelector(`code[title="${dataHash}"]`)?.textContent).toBe(dataHash);
-  expect(container.textContent).toContain("2026-11-20 09:49:24 UTC");
+  const details = container.querySelector<HTMLDetailsElement>("#data-assets details")!;
+  await openDetails(details);
+  expect(details.querySelector(`code[title="${dataHash}"]`)?.textContent).toBe(dataHash);
+  expect(details.textContent).toContain("2026-11-20 09:49:24 UTC");
   expect(container.textContent).toContain("MetaMask unavailable");
+  const register = findButton("Register Data Asset")!;
+  expect(register.getAttribute("aria-expanded")).toBe("false");
+  expect(findButton("Register Asset")).toBeUndefined();
+  await clickButton("Register Data Asset");
+  expect(register.getAttribute("aria-expanded")).toBe("true");
   expect(findButton("Register Asset")?.disabled).toBe(true);
+  await clickButton("Register Data Asset");
+  expect(register.getAttribute("aria-expanded")).toBe("false");
+  expect(findButton("Register Asset")).toBeUndefined();
 });
 
 it("shows an empty list when nothing has been registered", async () => {
@@ -169,56 +192,69 @@ function stubMetaMask(chainId: string, accounts: string[] = [], sign = vi.fn(asy
   return { request, listeners };
 }
 
-it("defaults to Licensing Wallet and moves focus independently of tab selection", async () => {
+it("defaults to Data Assets and moves focus independently of tab selection", async () => {
   await renderApp();
-  const walletTab = findButton("Licensing Wallet")!;
+  const assetsTab = findButton("Data Assets")!;
+  const requestsTab = findButton("License Requests")!;
+  const licensesTab = findButton("Licenses")!;
   const auditTab = findButton("Audit History")!;
-  const walletPanel = container.querySelector<HTMLElement>("#wallet-tabpanel")!;
+  const assetsPanel = container.querySelector<HTMLElement>("#assets-tabpanel")!;
   const auditPanel = container.querySelector<HTMLElement>("#audit-tabpanel")!;
 
-  expect(walletTab.getAttribute("aria-selected")).toBe("true");
-  expect(walletTab.tabIndex).toBe(0);
+  expect(assetsTab.getAttribute("aria-selected")).toBe("true");
+  expect(assetsTab.tabIndex).toBe(0);
   expect(auditTab.getAttribute("aria-selected")).toBe("false");
   expect(auditTab.tabIndex).toBe(-1);
-  expect(walletPanel.hidden).toBe(false);
+  expect(assetsPanel.hidden).toBe(false);
   expect(auditPanel.hidden).toBe(true);
   expect(auditPanel.querySelector("#audit-history")).toBeNull();
+  expect(Array.from(container.querySelectorAll('[role="tab"]'), (tab) => tab.textContent)).toEqual([
+    "Data Assets", "License Requests", "Licenses", "Audit History",
+  ]);
+  for (const tab of [assetsTab, requestsTab, licensesTab, auditTab]) {
+    const panel = document.getElementById(tab.getAttribute("aria-controls")!)!;
+    expect(panel.getAttribute("aria-labelledby")).toBe(tab.id);
+    expect(panel.hidden).toBe(tab !== assetsTab);
+  }
 
-  act(() => walletTab.focus());
+  act(() => assetsTab.focus());
   for (const [from, key, target] of [
-    [walletTab, "ArrowRight", auditTab],
-    [auditTab, "ArrowRight", walletTab],
-    [walletTab, "ArrowLeft", auditTab],
-    [auditTab, "Home", walletTab],
-    [walletTab, "End", auditTab],
+    [assetsTab, "ArrowRight", requestsTab],
+    [requestsTab, "ArrowRight", licensesTab],
+    [licensesTab, "ArrowRight", auditTab],
+    [auditTab, "ArrowRight", assetsTab],
+    [assetsTab, "ArrowLeft", auditTab],
+    [auditTab, "Home", assetsTab],
+    [assetsTab, "End", auditTab],
   ] as const) {
     act(() => from.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true })));
     expect(document.activeElement).toBe(target);
     expect(target.tabIndex).toBe(0);
-    expect(walletTab.getAttribute("aria-selected")).toBe("true");
+    expect(assetsTab.getAttribute("aria-selected")).toBe("true");
     expect(auditPanel.hidden).toBe(true);
   }
   expect(readAuditHistory).not.toHaveBeenCalled();
 
-  act(() => walletPanel.focus());
-  expect(walletTab.tabIndex).toBe(0);
+  act(() => assetsPanel.focus());
+  expect(assetsTab.tabIndex).toBe(0);
   expect(auditTab.tabIndex).toBe(-1);
   act(() => auditTab.focus());
   await act(async () => auditTab.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })));
   expect(auditTab.getAttribute("aria-selected")).toBe("true");
-  expect(walletPanel.hidden).toBe(true);
+  expect(assetsPanel.hidden).toBe(true);
   expect(auditPanel.hidden).toBe(false);
   expect(readAuditHistory).toHaveBeenCalledExactlyOnceWith(undefined);
 
-  act(() => walletTab.focus());
-  act(() => walletTab.dispatchEvent(new KeyboardEvent("keydown", { key: " ", bubbles: true })));
-  expect(walletTab.getAttribute("aria-selected")).toBe("true");
+  act(() => assetsTab.focus());
+  act(() => assetsTab.dispatchEvent(new KeyboardEvent("keydown", { key: " ", bubbles: true })));
+  expect(assetsTab.getAttribute("aria-selected")).toBe("true");
   expect(auditPanel.hidden).toBe(true);
 });
 
 it("keeps selected assets, wallet connection and form drafts when switching tabs", async () => {
   const { request } = stubMetaMask("0xaa36a7", [consumer1]);
   await renderApp();
+  await clickButton("Register Data Asset");
   await clickButton("Request License for Data Asset #1");
   const requestForm = container.querySelector("#request-license")!;
   const purpose = requestForm.querySelector<HTMLSelectElement>('select[name="purpose"]')!;
@@ -233,8 +269,11 @@ it("keeps selected assets, wallet connection and form drafts when switching tabs
   const walletCalls = request.mock.calls.length;
 
   await clickButton("Audit History");
-  expect(requestForm.closest("[hidden]")?.id).toBe("wallet-tabpanel");
-  await clickButton("Licensing Wallet");
+  expect(requestForm.closest("[hidden]")?.id).toBe("assets-tabpanel");
+  expect(container.querySelector("#wallet-panel")?.closest("[hidden]")).toBeNull();
+  await clickButton("Licenses");
+  await clickButton("License Requests");
+  await clickButton("Data Assets");
   expect(requestForm.closest("[hidden]")).toBeNull();
   expect(requestForm.textContent).toContain("Data Asset #1 · Health and fitness");
   expect(container.querySelector<HTMLInputElement>('input[name="category"]')?.value).toBe("Draft category");
@@ -259,7 +298,7 @@ it("retains audit ranges, results and validation feedback without rereading on t
     events: [{ eventName: "LicenseRevoked", args: { licenseId: 2n, owner }, blockNumber: 12_239_631n, transactionHash, logIndex: 0n }],
   });
   await clickButton("Load range");
-  await clickButton("Licensing Wallet");
+  await clickButton("Data Assets");
   const auditPanel = container.querySelector<HTMLElement>("#audit-tabpanel")!;
   expect(auditPanel.hidden).toBe(true);
   await clickButton("Audit History");
@@ -274,7 +313,7 @@ it("retains audit ranges, results and validation feedback without rereading on t
   vi.mocked(readAuditHistory).mockRejectedValueOnce(rangeError);
   setInput("toBlock", "12240100");
   await clickButton("Load range");
-  await clickButton("Licensing Wallet");
+  await clickButton("Data Assets");
   await clickButton("Audit History");
   expect(auditPanel.querySelector('[role="alert"]')?.textContent).toBe(rangeError.message);
   expect(auditPanel.querySelector('input[name="toBlock"]')?.getAttribute("aria-invalid")).toBe("true");
@@ -292,6 +331,7 @@ it("keeps transaction feedback and the write lock active when changing tabs duri
   vi.mocked(confirmContractTransaction).mockReturnValueOnce(new Promise((resolve) => { finishConfirmation = resolve; }));
 
   await renderApp();
+  await clickButton("Register Data Asset");
   setInput("category", "Demo category");
   setInput("dataHash", newHash);
   await clickButton("Register Asset");
@@ -302,7 +342,7 @@ it("keeps transaction feedback and the write lock active when changing tabs duri
 
   await act(async () => finishSubmission(transactionHash));
   expect(feedback.textContent).toContain("Waiting for Sepolia confirmation");
-  await clickButton("Licensing Wallet");
+  await clickButton("Data Assets");
   expect(findButton("Register Asset")?.disabled).toBe(true);
   await clickButton("Audit History");
   await act(async () => finishConfirmation(confirmation));
@@ -315,6 +355,7 @@ it("connects MetaMask, switches to Sepolia, and responds to wallet events", asyn
   const { request, listeners } = stubMetaMask("0x1");
 
   await renderApp();
+  await clickButton("Register Data Asset");
   expect(findButton("Register Asset")?.disabled).toBe(true);
   expect(container.textContent).toContain("Wrong network · Ethereum Mainnet");
   expect(request).not.toHaveBeenCalledWith({ method: "eth_requestAccounts" });
@@ -368,6 +409,7 @@ it.each([
 ])("rejects invalid registration input before calling Viem (%s)", async (category, hash, message) => {
   stubMetaMask("0xaa36a7", [owner]);
   await renderApp();
+  await clickButton("Register Data Asset");
   setInput("category", category);
   setInput("dataHash", hash);
   await clickButton("Register Asset");
@@ -379,6 +421,7 @@ it.each([
 it("confirms registration for a consumer and retries a failed list refresh", async () => {
   stubMetaMask("0xaa36a7", [consumer1]);
   await renderApp();
+  await clickButton("Register Data Asset");
   vi.mocked(readAssets).mockRejectedValueOnce(new Error("RPC unavailable"));
   setInput("category", "  Demo category  ");
   setInput("dataHash", newHash);
@@ -405,6 +448,7 @@ it("confirms registration for a consumer and retries a failed list refresh", asy
 it("uses Refresh assets when the first successful refresh still returns old data", async () => {
   stubMetaMask("0xaa36a7", [owner]);
   await renderApp();
+  await clickButton("Register Data Asset");
   setInput("category", "Demo");
   setInput("dataHash", newHash);
   await clickButton("Register Asset");
@@ -426,6 +470,7 @@ it("ignores an outdated read that finishes after a registration refresh", async 
   vi.mocked(readAssets).mockReturnValueOnce(oldRead).mockResolvedValue(updatedAssets);
   stubMetaMask("0xaa36a7", [owner]);
   await renderApp();
+  await clickButton("Register Data Asset");
   expect(container.textContent).toContain("Reading from Sepolia");
   setInput("category", "Demo");
   setInput("dataHash", newHash);
@@ -448,6 +493,7 @@ it.each(["repriced", "cancelled", "replaced"] as const)("links to the %s transac
     };
   });
   await renderApp();
+  await clickButton("Register Data Asset");
   setInput("category", "Demo");
   setInput("dataHash", newHash);
   await clickButton("Register Asset");
@@ -468,6 +514,7 @@ it("reports a reverted receipt without refreshing the list", async () => {
   stubMetaMask("0xaa36a7", [owner]);
   vi.mocked(confirmContractTransaction).mockResolvedValue({ ...confirmation, status: "reverted" });
   await renderApp();
+  await clickButton("Register Data Asset");
   setInput("category", "Demo");
   setInput("dataHash", newHash);
   await clickButton("Register Asset");
@@ -483,6 +530,7 @@ it("requires acknowledgement before allowing another submission after a receipt 
   stubMetaMask("0xaa36a7", [owner]);
   vi.mocked(confirmContractTransaction).mockRejectedValueOnce(new Error("Timed out"));
   await renderApp();
+  await clickButton("Register Data Asset");
   setInput("category", "Demo");
   setInput("dataHash", newHash);
   await clickButton("Register Asset");
@@ -508,12 +556,15 @@ it("shows outgoing license requests, resolves known assets, and supports retry",
     { ...pendingRequest, id: 2n, dataAssetId: 99n, purpose: 2, status: 1, requestedDuration: 90n },
   ]);
   await renderApp();
+  await clickButton("License Requests");
 
   expect(container.textContent).toContain("Could not read license requests");
   await clickButton("Retry requests");
   const requests = container.querySelector('[aria-labelledby="license-requests-title"]')!;
   expect(requests.textContent).toContain("Data Asset #1 · Health and fitness");
-  expect(requests.querySelector(`a[title="${consumer1}"]`)?.textContent).toBe("0xc52f…De71");
+  const details = requests.querySelector<HTMLDetailsElement>("article details")!;
+  await openDetails(details);
+  expect(details.querySelector(`a[title="${consumer1}"]`)?.textContent).toBe(consumer1);
   expect(requests.textContent).toContain("Research");
   expect(requests.textContent).toContain("7 days");
   expect(requests.textContent).toContain("PENDING");
@@ -529,7 +580,10 @@ it("requests a license for the selected asset and refreshes only requests", asyn
   stubMetaMask("0xaa36a7", [consumer2]);
   await renderApp();
   expect(container.querySelector('[aria-labelledby="outgoing-requests-title"]')).toBeNull();
-  expect(findButton("Submit request")?.disabled).toBe(true);
+  const form = container.querySelector<HTMLElement>("#request-license")!;
+  const submit = form.querySelector<HTMLButtonElement>('button[type="submit"]')!;
+  expect(form.hidden).toBe(true);
+  expect(submit.disabled).toBe(true);
   await clickButton("Request License for Data Asset #2");
   expect(container.querySelector("#request-license")?.textContent).toContain("Data Asset #2 · Demo category");
   const purpose = container.querySelector<HTMLSelectElement>('select[name="purpose"]')!;
@@ -548,12 +602,30 @@ it("requests a license for the selected asset and refreshes only requests", asyn
   }));
   expect(container.textContent).toContain("Requesting a license for Asset #2");
   expect(container.textContent).toContain("License request confirmed.");
+  await clickButton("License Requests");
   expect(container.textContent).toContain("PENDING");
   expect(readAssets).toHaveBeenCalledTimes(1);
   expect(readLicenseRequests).toHaveBeenCalledTimes(2);
   expect(container.querySelector<HTMLInputElement>('input[name="durationDays"]')?.value).toBe("");
   expect(purpose.value).toBe("0");
-  expect(findButton("Submit request")?.disabled).toBe(true);
+  expect(form.hidden).toBe(true);
+  expect(submit.disabled).toBe(true);
+});
+
+it("dismisses the contextual request without submitting and returns focus to its asset", async () => {
+  stubMetaMask("0xaa36a7", [consumer1]);
+  await renderApp();
+  const form = container.querySelector<HTMLElement>("#request-license")!;
+  const trigger = findButton("Request License for Data Asset #1")!;
+  expect(form.hidden).toBe(true);
+  await clickButton("Request License for Data Asset #1");
+  expect(form.hidden).toBe(false);
+  expect(document.activeElement).toBe(form);
+  expect(form.textContent).toContain("Data Asset #1 · Health and fitness");
+  await clickButton("Dismiss");
+  expect(form.hidden).toBe(true);
+  expect(document.activeElement).toBe(trigger);
+  expect(submitLicenseRequest).not.toHaveBeenCalled();
 });
 
 it.each(["0", "-1", "1.5", "1e7", "9".repeat(80)])("rejects an unsupported duration (%s) before submitting", async (days) => {
@@ -594,6 +666,7 @@ it.each([
   vi.mocked(readLicenseRequests).mockResolvedValue([{ ...pendingRequest, dataAssetId: 2n }]);
   const { listeners } = stubMetaMask("0xaa36a7", [owner]);
   await renderApp();
+  await clickButton("License Requests");
   expect(findButton("Approve Request #1")).toBeUndefined();
   expect(findButton("Reject Request #1")).toBeUndefined();
 
@@ -618,6 +691,7 @@ it("keeps a review confirmed if the list refresh fails", async () => {
   stubMetaMask("0xaa36a7", [owner]);
   vi.mocked(readLicenseRequests).mockResolvedValue([pendingRequest]);
   await renderApp();
+  await clickButton("License Requests");
   vi.mocked(readLicenseRequests).mockRejectedValueOnce(new Error("RPC unavailable"));
   await clickButton("Approve Request #1");
   expect(container.textContent).toContain("Request approval confirmed.");
@@ -638,6 +712,7 @@ it("keeps other writes locked across wallet changes and until an unconfirmed tra
   }));
   const { listeners } = stubMetaMask("0xaa36a7", [consumer1]);
   await renderApp();
+  await clickButton("Register Data Asset");
   await clickButton("Request License for Data Asset #1");
   setInput("durationDays", "7");
   await clickButton("Submit request");
@@ -648,16 +723,19 @@ it("keeps other writes locked across wallet changes and until an unconfirmed tra
   act(() => listeners.get("chainChanged")?.("0xaa36a7"));
   expect(findButton("Register Asset")?.disabled).toBe(true);
   expect(findButton("Submit request")?.disabled).toBe(true);
+  await clickButton("License Requests");
   expect(findButton("Approve Request #1")?.disabled).toBe(true);
 
   await act(async () => failConfirmation(new Error("Timed out")));
   expect(container.textContent).toContain("Could not verify confirmation");
   expect(container.querySelector(`a[href$="/tx/${transactionHash}"]`)).not.toBeNull();
-  expect(findButton("Register Asset")?.disabled).toBe(true);
   expect(findButton("Approve Request #1")?.disabled).toBe(true);
+  await clickButton("Data Assets");
+  expect(findButton("Register Asset")?.disabled).toBe(true);
 
   await clickButton("I’ve checked the transaction");
   expect(findButton("Register Asset")?.disabled).toBe(false);
+  await clickButton("License Requests");
   expect(findButton("Approve Request #1")).toBeDefined();
   expect(submitLicenseRequest).toHaveBeenCalledTimes(1);
   expect(submitAssetRegistration).not.toHaveBeenCalled();
@@ -673,6 +751,7 @@ it("blocks overlapping handlers before React renders and preserves the initiatin
   });
   const { listeners } = stubMetaMask("0xaa36a7", [consumer1]);
   await renderApp();
+  await clickButton("Register Data Asset");
   await clickButton("Request License for Data Asset #1");
   setInput("durationDays", "7");
   setInput("category", "Demo");
@@ -702,10 +781,13 @@ it.each(["Approve", "Reject"])("preserves a pending request and releases the loc
   vi.mocked(readLicenseRequests).mockResolvedValue([pendingRequest]);
   vi.mocked(submitLicenseReview).mockRejectedValueOnce(new Error("Transaction declined in MetaMask."));
   await renderApp();
+  await clickButton("License Requests");
   await clickButton(`${action} Request #1`);
   expect(container.textContent).toContain("PENDING");
   expect(container.textContent).toContain("Transaction declined in MetaMask.");
   expect(findButton("Approve Request #1")).toBeDefined();
+  await clickButton("Data Assets");
+  await clickButton("Register Data Asset");
   expect(findButton("Register Asset")?.disabled).toBe(false);
   expect(readLicenseRequests).toHaveBeenCalledTimes(1);
 });
@@ -716,6 +798,8 @@ it("opens all explorer links in a separate tab and preserves full-address copyin
   stubMetaMask("0xaa36a7", [owner]);
   vi.mocked(readLicenseRequests).mockResolvedValue([pendingRequest]);
   await renderApp();
+  await clickButton("Register Data Asset");
+  await openDetails(container.querySelector<HTMLDetailsElement>("#data-assets details")!);
   await clickButton("Copy Owner address");
   expect(writeText).toHaveBeenCalledWith(owner);
   setInput("category", "Demo");
@@ -769,19 +853,23 @@ it("derives incoming and outgoing groups on account switches without rereading t
   ]);
   const { listeners } = stubMetaMask("0xaa36a7", [consumer1]);
   await renderApp();
+  await clickButton("License Requests");
   const incoming = () => container.querySelector('[aria-labelledby="incoming-requests-title"]')!;
   const outgoing = () => container.querySelector('[aria-labelledby="outgoing-requests-title"]')!;
   expect(incoming().textContent).toContain("Request #2");
   expect(incoming().textContent).toContain("APPROVED");
   expect(outgoing().textContent).toContain("Request #1");
   expect(outgoing().textContent).toContain("REJECTED");
+  await clickButton("Data Assets");
   expect(findButton("Request License for Data Asset #2")).toBeUndefined();
   expect(findButton("Request License for Data Asset #1")).toBeUndefined();
 
   act(() => listeners.get("accountsChanged")?.([otherAccount]));
+  await clickButton("License Requests");
   expect(incoming()).toBeNull();
   expect(outgoing()).toBeNull();
   expect(container.querySelectorAll('[aria-labelledby="license-requests-title"] article')).toHaveLength(0);
+  await clickButton("Data Assets");
   expect(findButton("Request License for Data Asset #1")).toBeDefined();
   expect(readAssets).toHaveBeenCalledTimes(1);
   expect(readLicenseRequests).toHaveBeenCalledTimes(1);
@@ -828,13 +916,17 @@ it("blocks requesting while request data loads or fails, including an existing s
   await clickButton("Request License for Data Asset #1");
   setInput("durationDays", "7");
   vi.mocked(readLicenseRequests).mockRejectedValueOnce(new Error("RPC failed"));
+  await clickButton("License Requests");
   await clickButton("Refresh requests");
   expect(container.textContent).toContain("Could not read license requests");
+  await clickButton("Data Assets");
   expect(container.querySelector("#request-license")?.textContent).toContain("License requests are unavailable");
   expect(findButton("Submit request")?.disabled).toBe(true);
   act(() => container.querySelector("#request-license form")?.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })));
   expect(submitLicenseRequest).not.toHaveBeenCalled();
+  await followLink('#request-license a[href="#license-requests"]');
   await clickButton("Retry requests");
+  await clickButton("Data Assets");
   expect(findButton("Submit request")?.disabled).toBe(false);
 });
 
@@ -843,11 +935,15 @@ it("keeps outgoing requests visible during asset failures without claiming incom
   vi.mocked(readAssets).mockRejectedValueOnce(new Error("RPC failed"));
   vi.mocked(readLicenseRequests).mockResolvedValue([pendingRequest]);
   await renderApp();
+  await clickButton("License Requests");
   expect(container.querySelector('[aria-labelledby="outgoing-requests-title"]')?.textContent).toContain("Request #1");
   const incoming = container.querySelector('[aria-labelledby="incoming-requests-title"]')!;
   expect(incoming.textContent).toContain("Assets are unavailable");
   expect(incoming.textContent).not.toContain("No incoming requests.");
+  await followLink('#license-requests a[href="#data-assets"]');
+  expect(document.activeElement?.id).toBe("data-assets");
   await clickButton("Retry read");
+  await clickButton("License Requests");
   expect(container.querySelector('[aria-labelledby="incoming-requests-title"]')).toBeNull();
   expect(container.querySelector('[aria-labelledby="outgoing-requests-title"]')?.textContent).toContain("Request #1");
 });
@@ -857,6 +953,7 @@ it("keeps public assets available and asks disconnected users to connect for per
   await renderApp();
   expect(container.textContent).toContain("Health and fitness");
   expect(container.textContent).toContain("Connect MetaMask to request a license.");
+  await clickButton("License Requests");
   expect(container.textContent).toContain("Connect MetaMask to see your license requests.");
   expect(container.querySelectorAll('[aria-labelledby="license-requests-title"] article')).toHaveLength(0);
 });
@@ -869,12 +966,17 @@ it("filters licenses on account switches without extra reads and checks the inte
   vi.mocked(readLicenses).mockResolvedValue({ licenses: [grantedLicense], timestamp: 1000n });
   const { listeners } = stubMetaMask("0xaa36a7", [owner]);
   await renderApp();
+  await clickButton("Licenses");
   expect(container.querySelector('[aria-labelledby="granted-licenses-title"]')?.textContent).toContain("License #1");
   expect(findButton("Revoke License #1")).toBeDefined();
   expect(findButton("Accept License #1")).toBeUndefined();
   await clickButton("Check validity of License #1");
   expect(readLicenseValidity).toHaveBeenCalledExactlyOnceWith(1n, consumer1);
   expect(container.textContent).toContain("Valid for the specified recipient.");
+  await clickButton("Data Assets");
+  await clickButton("Licenses");
+  expect(container.querySelector("#licenses .validity-positive")?.textContent).toContain("Valid for the specified recipient.");
+  expect(readLicenseValidity).toHaveBeenCalledTimes(1);
 
   act(() => listeners.get("accountsChanged")?.([consumer1]));
   expect(container.querySelector('[aria-labelledby="received-licenses-title"]')?.textContent).toContain("License #1");
@@ -894,7 +996,9 @@ it.each([
   vi.mocked(readLicenses).mockResolvedValue({ licenses: [{ ...grantedLicense, accepted, revoked, expiresAt }], timestamp: 1000n });
   stubMetaMask("0xaa36a7", [consumer1]);
   await renderApp();
+  await clickButton("Licenses");
   expect(Boolean(findButton("Accept License #1"))).toBe(eligible);
+  await clickButton("Data Assets");
   expect(findButton("Request License for Data Asset #1") === undefined).toBe(expiresAt > 1000n && !revoked);
 });
 
@@ -902,7 +1006,12 @@ it.each([false, true])("permits owner revocation of unaccepted licenses includin
   vi.mocked(readLicenses).mockResolvedValue({ licenses: [{ ...grantedLicense, expiresAt: expired ? 1000n : 2000n }], timestamp: 1000n });
   stubMetaMask("0xaa36a7", [owner]);
   await renderApp();
+  await clickButton("Licenses");
   vi.mocked(readLicenses).mockResolvedValue({ licenses: [{ ...grantedLicense, revoked: true }], timestamp: 1000n });
+  const revoke = findButton("Revoke License #1")!;
+  const warning = document.getElementById(revoke.getAttribute("aria-describedby")!)!;
+  expect(warning.textContent).toContain("cannot remove copies already obtained");
+  expect(warning.closest("details")).toBeNull();
   await clickButton("Revoke License #1");
   expect(submitLicenseRevocation).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ licenseId: 1n, account: owner }));
   expect(container.textContent).toContain("License revocation confirmed.");
@@ -917,12 +1026,15 @@ it("accepts and refreshes licenses without refreshing requests and retains confi
   vi.mocked(readLicenses).mockResolvedValue({ licenses: [grantedLicense], timestamp: 1000n });
   stubMetaMask("0xaa36a7", [consumer1]);
   await renderApp();
+  await clickButton("Licenses");
   vi.mocked(readLicenses).mockRejectedValueOnce(new Error("RPC failed"));
   await clickButton("Accept License #1");
   expect(submitLicenseAcceptance).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ licenseId: 1n, account: consumer1 }));
   expect(container.textContent).toContain("License acceptance confirmed.");
   expect(container.textContent).toContain("Could not read licenses");
+  await clickButton("Data Assets");
   expect(findButton("Request License for Data Asset #1")).toBeUndefined();
+  await clickButton("Licenses");
   vi.mocked(readLicenses).mockResolvedValue({ licenses: [{ ...grantedLicense, accepted: true }], timestamp: 1000n });
   await clickButton("Retry licenses");
   expect(container.textContent).toContain("Active");
@@ -935,10 +1047,15 @@ it("preserves license fields and releases write controls after declining accepta
   vi.mocked(submitLicenseAcceptance).mockRejectedValueOnce(new Error("Transaction declined in MetaMask."));
   stubMetaMask("0xaa36a7", [consumer1]);
   await renderApp();
+  await clickButton("Licenses");
   await clickButton("Accept License #1");
   expect(container.textContent).toContain("Transaction declined");
   expect(container.textContent).toContain("Awaiting acceptance");
   expect(findButton("Accept License #1")).toBeDefined();
+  const details = container.querySelector<HTMLDetailsElement>("#licenses article details")!;
+  await openDetails(details);
+  expect(details.querySelector(`a[title="${consumer1}"]`)?.textContent).toBe(consumer1);
+  expect(details.textContent).toContain("Granted at1970-01-01 00:01:40 UTC");
   expect(readLicenses).toHaveBeenCalledTimes(1);
 });
 
@@ -947,6 +1064,7 @@ it("keeps received licenses available during asset read failures and safely disp
   vi.mocked(readAssets).mockRejectedValueOnce(new Error("RPC failed"));
   stubMetaMask("0xaa36a7", [consumer1]);
   await renderApp();
+  await clickButton("Licenses");
   expect(container.querySelector('[aria-labelledby="received-licenses-title"]')?.textContent).toContain("License #1");
   expect(container.querySelector('[aria-labelledby="granted-licenses-title"]')?.textContent).toContain("Assets are unavailable");
   expect(container.textContent).toContain(`Unix timestamp ${maxUint256}`);
@@ -957,6 +1075,7 @@ it("distinguishes false validity and RPC failure and discards an outstanding che
   vi.mocked(readLicenses).mockResolvedValue({ licenses: [grantedLicense], timestamp: 1000n });
   stubMetaMask("0xaa36a7", [consumer1]);
   await renderApp();
+  await clickButton("Licenses");
   vi.mocked(readLicenseValidity).mockResolvedValueOnce(false);
   await clickButton("Check validity of License #1");
   expect(container.textContent).toContain("Not valid for the specified recipient.");
@@ -984,14 +1103,18 @@ it("does not enable an already selected request while license data is loading or
   setInput("durationDays", "7");
   let failRead!: (error: Error) => void;
   vi.mocked(readLicenses).mockReturnValueOnce(new Promise((_resolve, reject) => { failRead = reject; }));
+  await clickButton("Licenses");
   await clickButton("Refresh licenses");
+  await clickButton("Data Assets");
   expect(findButton("Submit request")?.disabled).toBe(true);
   expect(container.querySelector("#request-license")?.textContent).toContain("Loading licenses");
   await act(async () => failRead(new Error("RPC failed")));
   expect(findButton("Submit request")?.disabled).toBe(true);
   act(() => container.querySelector("#request-license form")?.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })));
   expect(submitLicenseRequest).not.toHaveBeenCalled();
+  await followLink('#request-license a[href="#licenses"]');
   await clickButton("Retry licenses");
+  await clickButton("Data Assets");
   expect(findButton("Submit request")?.disabled).toBe(false);
 });
 
@@ -1002,6 +1125,7 @@ it.each([
   vi.mocked(readLicenses).mockResolvedValue({ licenses: [grantedLicense], timestamp: 1000n });
   stubMetaMask("0x1", [account]);
   await renderApp();
+  await clickButton("Licenses");
   expect(findButton(action)?.disabled).toBe(true);
   expect(container.textContent).toContain(message);
   await clickButton(action);
@@ -1017,6 +1141,7 @@ it("keeps owner review controls disabled on the wrong network and hides them for
   vi.mocked(readLicenseRequests).mockResolvedValue([pendingRequest]);
   const { listeners } = stubMetaMask("0x1", [owner]);
   await renderApp();
+  await clickButton("License Requests");
   expect(findButton("Approve Request #1")?.disabled).toBe(true);
   expect(findButton("Reject Request #1")?.disabled).toBe(true);
   expect(container.textContent).toContain("Switch MetaMask to Sepolia to review this request.");
@@ -1030,6 +1155,7 @@ it("keeps owner review controls disabled on the wrong network and hides them for
 it("uses wallet feedback for a pending chain switch without suggesting a contract transaction", async () => {
   const { request } = stubMetaMask("0x1", [consumer1]);
   await renderApp();
+  await clickButton("Register Data Asset");
   await clickButton("Request License for Data Asset #1");
   let finishSwitch!: (value: null) => void;
   request.mockImplementationOnce(() => new Promise((resolve) => { finishSwitch = resolve; }));
@@ -1038,6 +1164,10 @@ it("uses wallet feedback for a pending chain switch without suggesting a contrac
   expect(findButton("Submit request")?.disabled).toBe(true);
   expect(container.querySelectorAll('a[href="#transaction-feedback"]')).toHaveLength(0);
   expect(container.querySelector('#request-license a[href="#wallet-panel"]')?.textContent).toBe("Waiting for MetaMask.");
+  await followLink('#request-license a[href="#wallet-panel"]');
+  expect(document.activeElement?.id).toBe("wallet-panel");
+  await clickButton("License Requests");
+  expect(findButton("Waiting for MetaMask…")?.disabled).toBe(true);
   await act(async () => finishSwitch(null));
 });
 
@@ -1060,6 +1190,15 @@ it("provides working internal links for pending requests and license eligibility
     expect(target).not.toBeNull();
     expect(target?.getAttribute("tabindex")).toBe("-1");
   });
+  await followLink('.asset-card a[href="#license-requests"]');
+  expect(findButton("License Requests")?.getAttribute("aria-selected")).toBe("true");
+  expect(document.activeElement?.id).toBe("license-requests");
+  await clickButton("Data Assets");
+  await followLink('.asset-card a[href="#licenses"]');
+  expect(findButton("Licenses")?.getAttribute("aria-selected")).toBe("true");
+  expect(document.activeElement?.id).toBe("licenses");
+  expect(readLicenseRequests).toHaveBeenCalledTimes(1);
+  expect(readLicenses).toHaveBeenCalledTimes(1);
 });
 
 it("keeps eligibility navigation consistent in an existing selection and avoids owner network advice", async () => {
@@ -1067,7 +1206,9 @@ it("keeps eligibility navigation consistent in an existing selection and avoids 
   await renderApp();
   await clickButton("Request License for Data Asset #1");
   vi.mocked(readLicenses).mockResolvedValue({ licenses: [grantedLicense], timestamp: 1000n });
+  await clickButton("Licenses");
   await clickButton("Refresh licenses");
+  await clickButton("Data Assets");
   expect(container.querySelector('#request-license a[href="#licenses"]')?.textContent).toBe("A license awaits your acceptance.");
   act(() => {
     listeners.get("accountsChanged")?.([owner]);
@@ -1083,11 +1224,14 @@ it("shows overall empty states and defers personal read failures until a wallet 
   vi.mocked(readLicenses).mockRejectedValueOnce(new Error("RPC failed"));
   const { listeners } = stubMetaMask("0xaa36a7");
   await renderApp();
+  await clickButton("Licenses");
   expect(container.querySelector("#licenses")?.textContent).toContain("Connect MetaMask");
   expect(container.querySelector("#licenses")?.textContent).not.toContain("Could not read");
   act(() => listeners.get("accountsChanged")?.([consumer1]));
   expect(container.querySelector("#licenses")?.textContent).toContain("Could not read licenses");
+  await clickButton("License Requests");
   expect(container.querySelector("#license-requests")?.textContent).toContain("No license requests associated with this account.");
+  await clickButton("Licenses");
   await clickButton("Retry licenses");
   expect(container.querySelector("#licenses")?.textContent).toContain("No licenses associated with this account.");
 });
@@ -1098,6 +1242,7 @@ it("displays the retrieved timestamp and uses distinct expired and awaiting badg
   ], timestamp: 1000n });
   stubMetaMask("0xaa36a7", [consumer1]);
   await renderApp();
+  await clickButton("Licenses");
   expect(container.querySelector("#licenses")?.textContent).toContain("Retrieved block timestamp: 1970-01-01 00:16:40 UTC");
   const badges = container.querySelectorAll("#licenses .badge");
   expect(badges[0]?.textContent).toBe("Awaiting acceptance");
@@ -1117,6 +1262,7 @@ it("offers recovery to Sepolia after a connected wallet's chain read fails", asy
   const { request, listeners } = stubMetaMask("0xaa36a7", [owner]);
   request.mockResolvedValueOnce([owner]).mockRejectedValueOnce(new Error("Chain ID unavailable"));
   await renderApp();
+  await clickButton("Register Data Asset");
 
   expect(container.querySelector(".wallet-details dd a")?.getAttribute("title")).toBe(owner);
   expect(container.querySelector(".wallet-panel")?.textContent).toContain("Network unknown");
@@ -1149,6 +1295,7 @@ it("identifies only the initiating license while keeping other writes locked and
   });
   const { listeners } = stubMetaMask("0xaa36a7", [owner]);
   await renderApp();
+  await clickButton("Licenses");
   await clickButton("Revoke License #2");
   const licenseCard = (id: number) => findButton(`Revoke License #${id}`)!.closest("article")!;
   expect(findButton("Revoke License #1")?.disabled).toBe(true);
@@ -1156,8 +1303,13 @@ it("identifies only the initiating license while keeping other writes locked and
   expect(licenseCard(1).textContent).toContain("Another transaction is in progress.");
   expect(licenseCard(1).textContent).not.toContain("Waiting for MetaMask");
   expect(licenseCard(2).textContent).toContain("Revoking License #2 · Waiting for MetaMask.");
+  await clickButton("Data Assets");
+  await clickButton("Register Data Asset");
   expect(findButton("Register Asset")?.disabled).toBe(true);
   expect(container.querySelector(".registration-panel")?.textContent).toContain("Another transaction is in progress.");
+  await followLink('#register-asset a[href="#transaction-feedback"]');
+  expect(document.activeElement?.id).toBe("transaction-feedback");
+  await clickButton("Licenses");
   await clickButton("Check validity of License #1");
   expect(readLicenseValidity).toHaveBeenCalledExactlyOnceWith(1n, consumer1);
   act(() => listeners.get("accountsChanged")?.([consumer1]));
@@ -1185,6 +1337,7 @@ it.each([
   });
   stubMetaMask("0xaa36a7", [owner]);
   await renderApp();
+  await clickButton("License Requests");
   await clickButton(`${action} Request #2`);
   const first = findButton("Approve Request #1")!.closest("article")!;
   const second = findButton("Approve Request #2")!.closest("article")!;
@@ -1205,6 +1358,7 @@ it("keeps acknowledgement guidance on all affected licenses after confirmation b
   vi.mocked(confirmContractTransaction).mockRejectedValueOnce(new Error("Receipt unavailable"));
   stubMetaMask("0xaa36a7", [owner]);
   await renderApp();
+  await clickButton("Licenses");
   await clickButton("Revoke License #2");
   for (const id of [1, 2]) {
     const button = findButton(`Revoke License #${id}`)!;
@@ -1246,6 +1400,7 @@ it("offers dataset access only for active received licenses and requires Sepolia
   ] });
   const { listeners, request } = stubMetaMask("0x1", [owner]);
   await renderApp();
+  await clickButton("Licenses");
   expect(findButton("Access Dataset for License #1")).toBeUndefined();
 
   act(() => listeners.get("accountsChanged")?.([consumer1]));
@@ -1272,6 +1427,7 @@ it("signs the exact challenge with the initiating account and starts the binary 
   const { click, createObjectURL } = stubDownload();
   try {
     await renderApp();
+    await clickButton("Licenses");
     await clickButton(`Access Dataset for License #${maxUint256}`);
 
     expect(fetch).toHaveBeenNthCalledWith(1, "/api/auth/challenge", expect.objectContaining({
@@ -1301,6 +1457,7 @@ it("blocks duplicate access and competing wallet actions until an invalidated si
   const fetch = vi.fn<typeof globalThis.fetch>().mockResolvedValueOnce(challengeResponse());
   vi.stubGlobal("fetch", fetch);
   await renderApp();
+  await clickButton("Licenses");
 
   const first = findButton("Access Dataset for License #1")!;
   const second = findButton("Access Dataset for License #2")!;
@@ -1308,9 +1465,14 @@ it("blocks duplicate access and competing wallet actions until an invalidated si
   expect(fetch).toHaveBeenCalledTimes(1);
   expect(sign).toHaveBeenCalledTimes(1);
   expect(second.disabled).toBe(true);
-  expect(findButton("Register Asset")?.disabled).toBe(true);
   expect(first.closest("article")?.textContent).toContain("Waiting for your signature in MetaMask…");
   expect(second.closest("article")?.textContent).not.toContain("Waiting for your signature in MetaMask…");
+  await clickButton("Data Assets");
+  await clickButton("Register Data Asset");
+  expect(findButton("Register Asset")?.disabled).toBe(true);
+  expect(container.querySelector("#wallet-panel [role='status']")?.textContent).toContain("Dataset access is in progress.");
+  await followLink('#register-asset a[href="#licenses"]');
+  expect(document.activeElement?.id).toBe("licenses");
 
   act(() => listeners.get("accountsChanged")?.([]));
   expect(findButton("Access Dataset for License #1")).toBeUndefined();
@@ -1339,6 +1501,7 @@ it("discards a late dataset response after switching networks and back", async (
     .mockImplementationOnce(() => new Promise((resolve) => { finishDataset = resolve; }));
   vi.stubGlobal("fetch", fetch);
   await renderApp();
+  await clickButton("Licenses");
   await clickButton("Access Dataset for License #1");
   expect(container.textContent).toContain("Requesting the dataset…");
   const signal = fetch.mock.calls[1]?.[1]?.signal;
@@ -1357,6 +1520,8 @@ it("discards a late dataset response after switching networks and back", async (
     expect(createObjectURL).not.toHaveBeenCalled();
     expect(click).not.toHaveBeenCalled();
     expect(container.textContent).toContain("The MetaMask account or network changed.");
+    await clickButton("Data Assets");
+    await clickButton("Register Data Asset");
     expect(findButton("Register Asset")?.disabled).toBe(false);
   } finally {
     click.mockRestore();
@@ -1374,6 +1539,7 @@ it("reports MetaMask rejection and retries with a fresh challenge after the guar
     .mockResolvedValueOnce(Response.json({ error: "dataset_not_found" }, { status: 404 }));
   vi.stubGlobal("fetch", fetch);
   await renderApp();
+  await clickButton("Licenses");
 
   await clickButton("Access Dataset for License #1");
   expect(container.textContent).toContain("Dataset access signature declined in MetaMask.");
@@ -1387,6 +1553,8 @@ it("reports MetaMask rejection and retries with a fresh challenge after the guar
   ]);
   expect(JSON.parse(String(fetch.mock.calls[2]?.[1]?.body))).toEqual({ challengeId: newChallengeId, signature: `0x${"11".repeat(65)}` });
   expect(container.textContent).toContain("No dataset is available for this license.");
+  await clickButton("Data Assets");
+  await clickButton("Register Data Asset");
   expect(findButton("Register Asset")?.disabled).toBe(false);
 });
 
@@ -1402,10 +1570,12 @@ it("keeps dataset access unavailable during transaction approval and until an un
   const fetch = vi.fn();
   vi.stubGlobal("fetch", fetch);
   await renderApp();
+  await clickButton("Register Data Asset");
   setInput("category", "Sample");
   setInput("dataHash", newHash);
   await clickButton("Register Asset");
 
+  await clickButton("Licenses");
   expect(findButton("Access Dataset for License #1")?.disabled).toBe(true);
   await clickButton("Access Dataset for License #1");
   expect(fetch).not.toHaveBeenCalled();
@@ -1438,19 +1608,24 @@ it.each([
   }
   vi.stubGlobal("fetch", fetch);
   await renderApp();
+  await clickButton("Licenses");
   await clickButton("Access Dataset for License #1");
   const signal = fetch.mock.lastCall?.[1]?.signal;
 
   await act(async () => { await vi.advanceTimersByTimeAsync(deadline - 1); });
   expect(signal?.aborted).toBe(false);
+  await clickButton("Data Assets");
+  await clickButton("Register Data Asset");
   expect(findButton("Register Asset")?.disabled).toBe(true);
 
   await act(async () => { await vi.advanceTimersByTimeAsync(1); });
   expect(signal?.aborted).toBe(true);
+  await clickButton("Licenses");
   expect(container.textContent).toContain(message);
   expect(container.querySelector("#wallet-panel [role='status']")).toBeNull();
   expect(findButton("Access Dataset for License #1")?.disabled).toBe(false);
 
+  await clickButton("Data Assets");
   setInput("category", "Sample");
   setInput("dataHash", newHash);
   await clickButton("Register Asset");
@@ -1463,6 +1638,7 @@ it("keeps MetaMask closed when the challenge response is malformed and allows a 
   const fetch = vi.fn<typeof globalThis.fetch>().mockResolvedValueOnce(Response.json({ challengeId }, { status: 201 }));
   vi.stubGlobal("fetch", fetch);
   await renderApp();
+  await clickButton("Licenses");
   await clickButton("Access Dataset for License #1");
 
   expect(request.mock.calls.some(([{ method }]) => method === "personal_sign")).toBe(false);

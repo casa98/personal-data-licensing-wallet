@@ -28,7 +28,7 @@ export function LicenseRequestsPanel({ read, assets, assetReadStatus, provider, 
   onRefresh: () => void;
   onApprovalConfirmed: () => void;
 }) {
-  function renderRequest(request: LicenseRequests[number]) {
+  function renderRequest(request: LicenseRequests[number], incoming: boolean) {
     const asset = assets.find(({ id }) => id === request.dataAssetId);
     const status = requestStatusLabels[request.status] ?? "Unknown";
     const createdAt = new Date(Number(request.createdAt) * 1000).toISOString();
@@ -69,21 +69,15 @@ export function LicenseRequestsPanel({ read, assets, assetReadStatus, provider, 
             {status}
           </span>
         </div>
-        <dl className="asset-details request-details">
-          <div className="request-detail-wide"><dt>Data asset</dt><dd>Data Asset #{request.dataAssetId.toString()}{asset && ` · ${asset.category}`}</dd></div>
-          {asset && <div><dt>Asset owner</dt><dd><AccountAddress address={asset.owner} /></dd></div>}
-          <div className={asset ? undefined : "request-detail-wide"}>
-            <dt>Requester</dt>
-            <dd><AccountAddress address={request.requester} /></dd>
-          </div>
+        <p className="card-context">Data Asset #{request.dataAssetId.toString()}{asset && ` · ${asset.category}`}</p>
+        <dl className="card-facts">
           <div><dt>Purpose</dt><dd>{licensePurposes[request.purpose] ?? "Unknown"}</dd></div>
           <div><dt>Requested duration</dt><dd>{formatDuration(request.requestedDuration)}</dd></div>
-          <div className="request-detail-wide">
-            <dt>Created at</dt>
-            <dd><time dateTime={createdAt}>{createdAt.replace("T", " ").replace(".000Z", " UTC")}</time></dd>
-          </div>
+          {incoming
+            ? <div><dt>Requester</dt><dd><AccountAddress address={request.requester} display="compact" /></dd></div>
+            : <div><dt>Asset owner</dt><dd>{asset ? <AccountAddress address={asset.owner} display="compact" /> : "Unavailable"}</dd></div>}
         </dl>
-        {reviewExplanation && <p className="subtle feedback">{reviewExplanation}</p>}
+        {!reviewEligible && reviewExplanation && <p className="subtle feedback">{reviewExplanation}</p>}
         {reviewEligible && temporaryBlock && <p className="subtle feedback"><a href={temporaryBlock.target}>{temporaryBlock.message}</a></p>}
         {reviewEligible && (
           <div className="wallet-actions request-actions">
@@ -91,6 +85,15 @@ export function LicenseRequestsPanel({ read, assets, assetReadStatus, provider, 
             <button type="button" className="button-secondary" aria-label={`Reject Request #${request.id}`} disabled={!canReview} onClick={() => review(false)}>Reject</button>
           </div>
         )}
+        <details className="card-details">
+          <summary>Details</summary>
+          <dl className="asset-details">
+            {asset && <div><dt>Asset owner address</dt><dd><AccountAddress address={asset.owner} display="full" /></dd></div>}
+            <div><dt>Requester address</dt><dd><AccountAddress address={request.requester} display="full" /></dd></div>
+            <div><dt>Created at</dt><dd><time dateTime={createdAt}>{createdAt.replace("T", " ").replace(".000Z", " UTC")}</time></dd></div>
+          </dl>
+          {reviewEligible && reviewExplanation && <p className="subtle feedback">{reviewExplanation}</p>}
+        </details>
       </article>
     );
   }
@@ -126,12 +129,12 @@ export function LicenseRequestsPanel({ read, assets, assetReadStatus, provider, 
           {(assetReadStatus !== "ready" || incoming.length > 0) && <section className="request-group" aria-labelledby="incoming-requests-title">
             <h3 id="incoming-requests-title">Incoming requests</h3>
             {assetReadStatus === "loading" ? <p className="subtle">Loading assets to determine incoming requests…</p>
-              : assetReadStatus === "error" ? <p className="subtle">Assets are unavailable. Retry the asset read to determine incoming requests.</p>
-              : incoming.map(renderRequest)}
+              : assetReadStatus === "error" ? <p className="subtle">Assets are unavailable. <a href="#data-assets">Retry the asset read</a> to determine incoming requests.</p>
+              : incoming.map((request) => renderRequest(request, true))}
           </section>}
           {outgoing.length > 0 && <section className="request-group" aria-labelledby="outgoing-requests-title">
             <h3 id="outgoing-requests-title">Outgoing requests</h3>
-            {outgoing.map(renderRequest)}
+            {outgoing.map((request) => renderRequest(request, false))}
           </section>}
         </>
       )}

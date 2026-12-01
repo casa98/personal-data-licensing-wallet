@@ -87,13 +87,20 @@ it("preserves each historical event and links both approval and grant to their t
   ]);
   expect(rows.every((row) => row.textContent?.includes("Block 12239200"))).toBe(true);
   expect(rows[2]?.textContent).toContain("License#2Request#3Data asset#8");
-  expect(rows[2]?.textContent).toContain("Educational");
-  expect(rows[2]?.textContent).toContain("1970-01-01 00:33:20 UTC");
-  expect(rows[5]?.textContent).toContain("Commercial");
-  expect(rows[5]?.textContent).toContain("135 seconds");
-  expect(rows[6]?.textContent).toContain("Sleep and activity");
-  expect(rows[6]?.textContent).toContain(dataHash);
-  expect(rows[1]?.querySelector(`a[href="${explorerAddressUrl}${account}"]`)).not.toBeNull();
+  const disclosures = [...container.querySelectorAll<HTMLDetailsElement>("li details")];
+  expect(disclosures).toHaveLength(5);
+  for (const disclosure of disclosures) {
+    expect(disclosure.open).toBe(false);
+    await act(async () => disclosure.querySelector("summary")!.click());
+    expect(disclosure.open).toBe(true);
+  }
+  expect(rows[2]?.querySelector("details")?.textContent).toContain("Educational");
+  expect(rows[2]?.querySelector("details")?.textContent).toContain("1970-01-01 00:33:20 UTC");
+  expect(rows[5]?.querySelector("details")?.textContent).toContain("Commercial");
+  expect(rows[5]?.querySelector("details")?.textContent).toContain("135 seconds");
+  expect(rows[6]?.querySelector("details")?.textContent).toContain("Sleep and activity");
+  expect(rows[6]?.querySelector("details")?.textContent).toContain(dataHash);
+  expect(rows[1]?.querySelector(`details a[href="${explorerAddressUrl}${account}"]`)).not.toBeNull();
   for (const row of rows) {
     expect(row.querySelector(`a[href="${explorerTransactionUrl}${transactionHash}"]`)?.getAttribute("target")).toBe("_blank");
   }

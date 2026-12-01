@@ -59,31 +59,34 @@ function AssetCard({ asset, onRequest, writeBlock, address, requests, licenses }
   return (
     <article className="asset-card">
       <h3>Data Asset #{asset.id.toString()}</h3>
-      <dl className="asset-details">
-        <div><dt>Category</dt><dd>{asset.category}</dd></div>
-        <div>
-          <dt>Owner</dt>
-          <dd><CopyValue label="Owner address" value={asset.owner} displayValue={<AccountAddress address={asset.owner} />} /></dd>
-        </div>
-        <div>
-          <dt>Data hash</dt>
-          <dd><CopyValue label="Data hash" value={asset.dataHash} /></dd>
-        </div>
-        <div>
-          <dt>Created at</dt>
-          <dd><time dateTime={createdAt}>{createdAt.replace("T", " ").replace(".000Z", " UTC")}</time></dd>
-        </div>
-      </dl>
+      <p className="card-context">{asset.category} · Owned by <AccountAddress address={asset.owner} display="compact" /></p>
       {eligibility.message && <p className="subtle feedback">
         {eligibility.target ? <a href={eligibility.target}>{eligibility.message}</a> : eligibility.message}
       </p>}
       {eligibility.allowed && feedback && <p className="subtle feedback"><a href={feedback.target}>{feedback.message}</a></p>}
       {eligibility.allowed && <button
-        type="button" className="button-secondary request-actions" aria-controls="request-license"
+        id={`request-asset-${asset.id}`} type="button" className="button-secondary request-actions" aria-controls="request-license"
         aria-label={`Request License for Data Asset #${asset.id}`} disabled={blocked} onClick={() => onRequest(asset.id)}
       >
         Request License
       </button>}
+      <details className="card-details">
+        <summary>Details</summary>
+        <dl className="asset-details">
+          <div>
+            <dt>Owner address</dt>
+            <dd><CopyValue label="Owner address" value={asset.owner} displayValue={<AccountAddress address={asset.owner} display="full" />} /></dd>
+          </div>
+          <div>
+            <dt>Data hash</dt>
+            <dd><CopyValue label="Data hash" value={asset.dataHash} /></dd>
+          </div>
+          <div>
+            <dt>Created at</dt>
+            <dd><time dateTime={createdAt}>{createdAt.replace("T", " ").replace(".000Z", " UTC")}</time></dd>
+          </div>
+        </dl>
+      </details>
     </article>
   );
 }
@@ -99,7 +102,7 @@ export function AssetPanel({ read, onRefresh, onRequest, writeBlock, address, re
 }) {
   const list = read.status === "ready" ? read.list : undefined;
   return (
-    <section className="panel asset-panel" aria-labelledby="asset-title" aria-busy={read.status === "loading"}>
+    <section id="data-assets" tabIndex={-1} className="panel asset-panel" aria-labelledby="asset-title" aria-busy={read.status === "loading"}>
       <div className="asset-heading">
         <h2 id="asset-title">Registered Data Assets</h2>
         {list && (

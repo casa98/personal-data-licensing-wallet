@@ -12,18 +12,21 @@ type AuditReadState =
   | { status: "invalid"; error: AuditRangeError }
   | { status: "error" };
 
-function describeEvent(event: AuditEvent): { title: string; details: [string, ReactNode][] } {
+type EventFields = [string, ReactNode][];
+
+function describeEvent(event: AuditEvent): { title: string; entities: EventFields; details?: EventFields } {
   const { args, eventName } = event;
   switch (eventName) {
     case "DataAssetRegistered":
-      return { title: "Data asset registered", details: [
-        ["Data asset", `#${args.id}`], ["Owner", <AccountAddress address={args.owner} />],
+      return { title: "Data asset registered", entities: [["Data asset", `#${args.id}`]], details: [
+        ["Owner", <AccountAddress address={args.owner} display="full" />],
         ["Category", args.category], ["Data hash", <code>{args.dataHash}</code>],
       ] };
     case "LicenseRequested":
-      return { title: "License requested", details: [
+      return { title: "License requested", entities: [
         ["Request", `#${args.requestId}`], ["Data asset", `#${args.dataAssetId}`],
-        ["Requester", <AccountAddress address={args.requester} />],
+      ], details: [
+        ["Requester", <AccountAddress address={args.requester} display="full" />],
         ["Purpose", licensePurposes[args.purpose] ?? `Code ${args.purpose}`],
         ["Requested duration", `${args.requestedDuration} seconds`],
       ] };
@@ -32,42 +35,50 @@ function describeEvent(event: AuditEvent): { title: string; details: [string, Re
         [requestStatus.approved]: "Request approved",
         [requestStatus.rejected]: "Request rejected",
       };
-      return { title: titles[args.status] ?? `Request reviewed (status ${args.status})`, details: [
+      return { title: titles[args.status] ?? `Request reviewed (status ${args.status})`, entities: [
         ["Request", `#${args.requestId}`],
       ] };
     }
     case "LicenseGranted":
-      return { title: "License granted", details: [
+      return { title: "License granted", entities: [
         ["License", `#${args.licenseId}`], ["Request", `#${args.requestId}`],
-        ["Data asset", `#${args.dataAssetId}`], ["Recipient", <AccountAddress address={args.recipient} />],
+        ["Data asset", `#${args.dataAssetId}`],
+      ], details: [
+        ["Recipient", <AccountAddress address={args.recipient} display="full" />],
         ["Purpose", licensePurposes[args.purpose] ?? `Code ${args.purpose}`],
         ["Expires at", formatLicenseTimestamp(args.expiresAt)],
       ] };
     case "LicenseAccepted":
-      return { title: "License accepted", details: [
-        ["License", `#${args.licenseId}`], ["Recipient", <AccountAddress address={args.recipient} />],
+      return { title: "License accepted", entities: [["License", `#${args.licenseId}`]], details: [
+        ["Recipient", <AccountAddress address={args.recipient} display="full" />],
       ] };
     case "LicenseRevoked":
-      return { title: "License revoked", details: [
-        ["License", `#${args.licenseId}`], ["Owner", <AccountAddress address={args.owner} />],
+      return { title: "License revoked", entities: [["License", `#${args.licenseId}`]], details: [
+        ["Owner", <AccountAddress address={args.owner} display="full" />],
       ] };
   }
 }
 
 function AuditEventRow({ event }: { event: AuditEvent }) {
-  const { title, details } = describeEvent(event);
+  const { title, entities, details } = describeEvent(event);
   return (
     <li className="asset-card">
       <div className="audit-event-heading">
         <h3>{title}</h3>
         <span className="subtle">Block {event.blockNumber.toString()}</span>
       </div>
-      <dl className="audit-event-details">
-        {details.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
+      <dl className="card-facts">
+        {entities.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
       </dl>
       <a href={`${explorerTransactionUrl}${event.transactionHash}`} target="_blank" rel="noopener noreferrer">
         View transaction on Etherscan<span className="sr-only"> for {title.toLowerCase()} in block {event.blockNumber.toString()}</span> ↗
       </a>
+      {details && <details className="card-details">
+        <summary>Details</summary>
+        <dl className="asset-details">
+          {details.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
+        </dl>
+      </details>}
     </li>
   );
 }

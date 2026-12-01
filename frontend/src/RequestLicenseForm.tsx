@@ -13,7 +13,9 @@ import type { RunTransaction } from "./hooks/useContractTransaction";
 
 const maxDurationDays = maxUint256 / secondsPerDay;
 
-export function RequestLicenseForm({ asset, licenses, requests, assetUnavailable, provider, address, chainId, writeBlock, run, onConfirmed }: {
+export function RequestLicenseForm({ hidden, onDismiss, asset, licenses, requests, assetUnavailable, provider, address, chainId, writeBlock, run, onConfirmed }: {
+  hidden: boolean;
+  onDismiss: () => void;
   requests: RequestReadState;
   licenses: LicenseReadState;
   assetUnavailable: boolean;
@@ -81,10 +83,13 @@ export function RequestLicenseForm({ asset, licenses, requests, assetUnavailable
   }
 
   return (
-    <section className="panel registration-panel" id="request-license" aria-labelledby="request-license-title" tabIndex={-1}>
-      <h2 id="request-license-title">Request License</h2>
+    <section hidden={hidden} className="panel registration-panel" id="request-license" aria-labelledby="request-license-title" tabIndex={-1}>
+      <div className="form-heading">
+        <h2 id="request-license-title">Request License</h2>
+        <button type="button" className="button-secondary" onClick={onDismiss}>Dismiss</button>
+      </div>
       {asset ? <p className="selected-asset">Data Asset #{asset.id.toString()} · {asset.category}</p>
-        : <p className="subtle">{assetUnavailable ? "The selected asset is temporarily unavailable. Refresh assets before submitting." : "Choose Request License on a data asset."}</p>}
+        : assetUnavailable && <p className="subtle">The selected asset is temporarily unavailable. Refresh assets before submitting.</p>}
 
       <form className="registration-form" onSubmit={submit} noValidate>
         <label>

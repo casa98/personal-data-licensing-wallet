@@ -30,10 +30,11 @@ const accessFeedback = {
 };
 
 function LicenseCard({ license, asset, timestamp, provider, address, chainId, writeBlock, run, onRefresh,
-  datasetAccess, onAccessDataset }: LicenseActions & {
+  datasetAccess, onAccessDataset, isReceived }: LicenseActions & {
   license: License;
   asset?: Asset;
   timestamp: bigint;
+  isReceived: boolean;
   datasetAccess?: DatasetAccessProgress;
   onAccessDataset?: (licenseId: bigint) => void;
 }) {
@@ -63,6 +64,7 @@ function LicenseCard({ license, asset, timestamp, provider, address, chainId, wr
   const canRevoke = revocationEligible && !temporaryBlock;
   const accessEligible = Boolean(onAccessDataset && isRecipient && status === "Active");
   const canAccess = accessEligible && Boolean(provider) && chainId === sepolia.id && !writeBlock;
+  const revocationWarningId = `revoke-warning-${isReceived ? "received" : "granted"}-${license.id}`;
 
   function write(accept: boolean) {
     if (!provider || !address || (accept ? !canAccept : !canRevoke)) return;
@@ -99,19 +101,19 @@ function LicenseCard({ license, asset, timestamp, provider, address, chainId, wr
         <h3>License #{license.id.toString()}</h3>
         <span className={status === "Revoked" ? "badge badge-rejected" : status === "Active" ? "badge" : status === "Expired" ? "badge badge-neutral" : "badge badge-warning"}>{status}</span>
       </div>
-      <dl className="asset-details request-details">
-        <div className="request-detail-wide"><dt>Data asset</dt><dd>Data Asset #{license.dataAssetId.toString()}{asset && ` · ${asset.category}`}</dd></div>
-        <div><dt>Asset owner</dt><dd>{asset ? <AccountAddress address={asset.owner} /> : "Asset information unavailable"}</dd></div>
-        <div><dt>Recipient</dt><dd><AccountAddress address={license.recipient} /></dd></div>
+      <p className="card-context">Data Asset #{license.dataAssetId.toString()}{asset && ` · ${asset.category}`}</p>
+      <dl className="card-facts">
         <div><dt>Purpose</dt><dd>{licensePurposes[license.purpose] ?? "Unknown"}</dd></div>
-        <div><dt>Accepted</dt><dd>{license.accepted ? "Yes" : "No"}</dd></div>
-        <div><dt>Granted at</dt><dd>{formatLicenseTimestamp(license.createdAt)}</dd></div>
         <div><dt>Expires at</dt><dd>{formatLicenseTimestamp(license.expiresAt)}</dd></div>
-        <div><dt>Revoked</dt><dd>{license.revoked ? "Yes" : "No"}</dd></div>
+        {isReceived
+          ? <div><dt>Asset owner</dt><dd>{asset ? <AccountAddress address={asset.owner} display="compact" /> : "Asset information unavailable"}</dd></div>
+          : <div><dt>Recipient</dt><dd><AccountAddress address={license.recipient} display="compact" /></dd></div>}
       </dl>
+      {revocationEligible && <p id={revocationWarningId} className="subtle feedback">Revocation cannot be undone for this license. It prevents future valid access, but cannot remove copies already obtained.</p>}
       <div className="wallet-actions request-actions">
         {acceptanceEligible && <button type="button" aria-label={`Accept License #${license.id}`} disabled={!canAccept} onClick={() => write(true)}>Accept License</button>}
-        {revocationEligible && <button type="button" className="button-danger" aria-label={`Revoke License #${license.id}`} disabled={!canRevoke} onClick={() => write(false)}>Revoke License</button>}
+        {revocationEligible && <button type="button" className="button-danger" aria-label={`Revoke License #${license.id}`}
+          aria-describedby={revocationWarningId} disabled={!canRevoke} onClick={() => write(false)}>Revoke License</button>}
         <button type="button" className="button-secondary" aria-label={`Check validity of License #${license.id}`} disabled={validity.status === "checking"} onClick={checkValidity}>
           Check validity
         </button>
@@ -120,7 +122,6 @@ function LicenseCard({ license, asset, timestamp, provider, address, chainId, wr
           Access Dataset
         </button>}
       </div>
-      {revocationEligible && <p className="subtle feedback">Revocation cannot be undone for this license. It prevents future valid access, but cannot remove copies already obtained.</p>}
       {(acceptanceEligible || revocationEligible) && temporaryBlock && (
         <p className="subtle feedback"><a href={temporaryBlock.target}>{temporaryBlock.message}</a></p>
       )}
@@ -141,6 +142,16 @@ function LicenseCard({ license, asset, timestamp, provider, address, chainId, wr
           </>
         )}
       </div>
+      <details className="card-details">
+        <summary>Details</summary>
+        <dl className="asset-details">
+          <div><dt>Asset owner address</dt><dd>{asset ? <AccountAddress address={asset.owner} display="full" /> : "Asset information unavailable"}</dd></div>
+          <div><dt>Recipient address</dt><dd><AccountAddress address={license.recipient} display="full" /></dd></div>
+          <div><dt>Granted at</dt><dd>{formatLicenseTimestamp(license.createdAt)}</dd></div>
+          <div><dt>Accepted</dt><dd>{license.accepted ? "Yes" : "No"}</dd></div>
+          <div><dt>Revoked</dt><dd>{license.revoked ? "Yes" : "No"}</dd></div>
+        </dl>
+      </details>
     </article>
   );
 }
@@ -161,7 +172,7 @@ export function LicensesPanel({ read, assets, assetReadStatus, datasetAccess, on
     if (read.status !== "ready") return null;
     const showAccessProgress = isReceived && datasetAccess?.licenseId === license.id && address &&
       isAddressEqual(datasetAccess.account, address);
-    return <LicenseCard key={license.id.toString()} license={license} timestamp={read.timestamp}
+    return <LicenseCard key={license.id.toString()} license={license} timestamp={read.timestamp} isReceived={isReceived}
       asset={assets.find(({ id }) => id === license.dataAssetId)} {...actions}
       onAccessDataset={isReceived ? onAccessDataset : undefined}
       datasetAccess={showAccessProgress ? datasetAccess : undefined} />;
@@ -178,12 +189,15 @@ export function LicensesPanel({ read, assets, assetReadStatus, datasetAccess, on
         <button type="button" className="button-secondary" onClick={onRefresh}>Retry licenses</button></>}
       {address && read.status === "ready" && (
         <>
-          <p className="subtle">Retrieved block timestamp: {formatLicenseTimestamp(read.timestamp)}</p>
-          <p className="subtle">Lifecycle status uses the latest retrieved blockchain timestamp. Refresh to update it. Expiration begins at grant.</p>
+          <p className="subtle feedback">Retrieved block timestamp: {formatLicenseTimestamp(read.timestamp)}</p>
+          <details className="card-details">
+            <summary>About license timing</summary>
+            <p className="subtle feedback">Lifecycle status uses the latest retrieved blockchain timestamp. Refresh to update it. Expiration begins at grant.</p>
+          </details>
           {(assetReadStatus !== "ready" || granted.length > 0) && <section className="request-group" aria-labelledby="granted-licenses-title">
             <h3 id="granted-licenses-title">Granted licenses</h3>
             {assetReadStatus === "loading" ? <p>Loading assets to determine granted licenses…</p>
-              : assetReadStatus === "error" ? <p>Assets are unavailable. Retry the asset read to determine granted licenses.</p>
+              : assetReadStatus === "error" ? <p>Assets are unavailable. <a href="#data-assets">Retry the asset read</a> to determine granted licenses.</p>
               : granted.map((license) => card(license, false))}
           </section>}
           {received.length > 0 && <section className="request-group" aria-labelledby="received-licenses-title">

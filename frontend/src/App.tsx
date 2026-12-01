@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import type { KeyboardEvent } from "react";
+import type { KeyboardEvent, MouseEvent } from "react";
+import { flushSync } from "react-dom";
 import { AssetPanel } from "./AssetPanel";
 import { AuditHistoryPanel } from "./AuditHistoryPanel";
 import { WalletPanel } from "./WalletPanel";
@@ -19,10 +20,17 @@ import { writeAvailability } from "./writeAvailability";
 import type { WriteBlock } from "./writeAvailability";
 
 const tabs = [
-  { id: "wallet", label: "Licensing Wallet" },
+  { id: "assets", label: "Data Assets" },
+  { id: "requests", label: "License Requests" },
+  { id: "licenses", label: "Licenses" },
   { id: "audit", label: "Audit History" },
 ] as const;
 type TabId = typeof tabs[number]["id"];
+const sectionTabs: Partial<Record<string, TabId>> = {
+  "#data-assets": "assets",
+  "#license-requests": "requests",
+  "#licenses": "licenses",
+};
 
 export default function App() {
   const wallet = useWallet();
@@ -31,9 +39,10 @@ export default function App() {
   const walletOperation = useRef(false);
   const writeBlock: WriteBlock | undefined = writeAvailability(wallet.pending, transaction, blocked) ??
     (datasetAccess.busy ? { message: "Dataset access is in progress.", target: "#licenses" } : undefined);
-  const [selectedTab, setSelectedTab] = useState<TabId>("wallet");
+  const [selectedTab, setSelectedTab] = useState<TabId>("assets");
   const [focusedTab, setFocusedTab] = useState<TabId>();
   const [auditMounted, setAuditMounted] = useState(false);
+  const [registrationOpen, setRegistrationOpen] = useState(false);
   const [read, setRead] = useState<AssetReadState>({ status: "loading" });
   const [refreshCount, setRefreshCount] = useState(0);
   const [requests, setRequests] = useState<RequestReadState>({ status: "loading" });
@@ -67,8 +76,23 @@ export default function App() {
     if (tab === "audit") setAuditMounted(true);
   }
 
+  function followSectionLink(event: MouseEvent<HTMLElement>) {
+    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    const link = event.target instanceof Element ? event.target.closest('a[href^="#"]') : null;
+    const fragment = link?.getAttribute("href");
+    if (!fragment) return;
+    const target = document.getElementById(fragment.slice(1));
+    if (!target) return;
+
+    event.preventDefault();
+    const tab = sectionTabs[fragment];
+    if (tab && tab !== selectedTab) flushSync(() => activateTab(tab));
+    target.focus();
+  }
+
   function handleTabKey(event: KeyboardEvent<HTMLButtonElement>, tab: TabId) {
-    let target: TabId;
+    let targetIndex: number;
+    const index = tabs.findIndex(({ id }) => id === tab);
     switch (event.key) {
       case "Enter":
       case " ":
@@ -76,20 +100,23 @@ export default function App() {
         activateTab(tab);
         return;
       case "ArrowLeft":
+        targetIndex = (index + tabs.length - 1) % tabs.length;
+        break;
       case "ArrowRight":
-        target = tab === "wallet" ? "audit" : "wallet";
+        targetIndex = (index + 1) % tabs.length;
         break;
       case "Home":
-        target = "wallet";
+        targetIndex = 0;
         break;
       case "End":
-        target = "audit";
+        targetIndex = tabs.length - 1;
         break;
       default:
         return;
     }
     event.preventDefault();
-    document.getElementById(`${target}-tab`)?.focus({ preventScroll: true });
+    const target = tabs[targetIndex];
+    if (target) document.getElementById(`${target.id}-tab`)?.focus({ preventScroll: true });
   }
 
   function refreshAssets() {
@@ -113,8 +140,15 @@ export default function App() {
   }
 
   function selectAsset(id: bigint) {
-    setSelectedAssetId(id);
+    flushSync(() => setSelectedAssetId(id));
     document.getElementById("request-license")?.focus();
+  }
+
+  function dismissRequest() {
+    const trigger = document.getElementById(`request-asset-${selectedAssetId}`);
+    setSelectedAssetId(undefined);
+    const destination = trigger && !trigger.matches(":disabled") ? trigger : document.getElementById("data-assets");
+    destination?.focus();
   }
 
   function requestConfirmed() {
@@ -166,15 +200,19 @@ export default function App() {
   }, [licenseRefreshCount]);
 
   return (
-    <main className="layout">
+    <main className="layout" onClick={followSectionLink}>
       <header className="page-header">
         <div className="contract-meta">
           <span className="badge">Sepolia testnet</span>
           <a href={`${explorerAddressUrl}${dataLicensingAddress}`} target="_blank" rel="noopener noreferrer">View contract on Etherscan ↗</a>
         </div>
         <h1>Personal Data Licensing Wallet</h1>
-        <p className="subtle">Browse assets on Sepolia. Connect your wallet to see your requests and licenses.</p>
       </header>
+      <WalletPanel {...wallet} transactionBusy={blocked && transaction.status !== "unconfirmed"}
+        datasetAccessBusy={datasetAccess.busy}
+        connect={() => withWalletOperation(wallet.connect)}
+        switchToSepolia={() => withWalletOperation(wallet.switchToSepolia)}
+      />
       <div className="app-tabs" role="tablist" aria-label="Wallet sections" onBlur={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget)) setFocusedTab(undefined);
       }}>
@@ -192,34 +230,15 @@ export default function App() {
         ))}
       </div>
       <TransactionFeedback transaction={transaction} onAcknowledge={acknowledge} />
-      <div id="wallet-tabpanel" className="panels tab-panel" role="tabpanel" aria-labelledby="wallet-tab"
-        hidden={selectedTab !== "wallet"} tabIndex={0}>
+      <div id="assets-tabpanel" className="panels tab-panel" role="tabpanel" aria-labelledby="assets-tab"
+        hidden={selectedTab !== "assets"} tabIndex={0}>
         <div className="panel-column">
-          <AssetPanel
-            read={read} requests={requests} licenses={licenses}
-            address={wallet.address} writeBlock={writeBlock}
-            onRefresh={refreshAssets} onRequest={selectAsset}
-          />
-          <LicenseRequestsPanel
-            read={requests} assets={assets} assetReadStatus={read.status}
-            provider={wallet.provider} address={wallet.address} chainId={wallet.chainId}
-            writeBlock={writeBlock} run={run}
-            onRefresh={refreshRequests} onApprovalConfirmed={approvalConfirmed}
-          />
-          <LicensesPanel
-            read={licenses} assets={assets} assetReadStatus={read.status}
-            provider={wallet.provider} address={wallet.address} chainId={wallet.chainId}
-            writeBlock={writeBlock} run={run} onRefresh={refreshLicenses}
-            datasetAccess={datasetAccess.progress} onAccessDataset={accessDataset}
-          />
-        </div>
-        <div className="panel-column">
-          <WalletPanel {...wallet} transactionBusy={blocked && transaction.status !== "unconfirmed"}
-            datasetAccessBusy={datasetAccess.busy}
-            connect={() => withWalletOperation(wallet.connect)}
-            switchToSepolia={() => withWalletOperation(wallet.switchToSepolia)}
-          />
+          <button type="button" className="register-toggle" aria-expanded={registrationOpen}
+            aria-controls="register-asset" onClick={() => setRegistrationOpen((open) => !open)}>
+            Register Data Asset
+          </button>
           <RegisterAssetForm
+            hidden={!registrationOpen}
             provider={wallet.provider}
             address={wallet.address}
             chainId={wallet.chainId}
@@ -228,12 +247,36 @@ export default function App() {
             onConfirmed={refreshAssets}
           />
           <RequestLicenseForm
+            hidden={selectedAssetId === undefined} onDismiss={dismissRequest}
             licenses={licenses} requests={requests} asset={selectedAsset}
             assetUnavailable={selectedAssetId !== undefined && !selectedAsset}
             provider={wallet.provider} address={wallet.address} chainId={wallet.chainId}
             writeBlock={writeBlock} run={run} onConfirmed={requestConfirmed}
           />
         </div>
+        <AssetPanel
+          read={read} requests={requests} licenses={licenses}
+          address={wallet.address} writeBlock={writeBlock}
+          onRefresh={refreshAssets} onRequest={selectAsset}
+        />
+      </div>
+      <div id="requests-tabpanel" className="tab-panel" role="tabpanel" aria-labelledby="requests-tab"
+        hidden={selectedTab !== "requests"} tabIndex={0}>
+        <LicenseRequestsPanel
+          read={requests} assets={assets} assetReadStatus={read.status}
+          provider={wallet.provider} address={wallet.address} chainId={wallet.chainId}
+          writeBlock={writeBlock} run={run}
+          onRefresh={refreshRequests} onApprovalConfirmed={approvalConfirmed}
+        />
+      </div>
+      <div id="licenses-tabpanel" className="tab-panel" role="tabpanel" aria-labelledby="licenses-tab"
+        hidden={selectedTab !== "licenses"} tabIndex={0}>
+        <LicensesPanel
+          read={licenses} assets={assets} assetReadStatus={read.status}
+          provider={wallet.provider} address={wallet.address} chainId={wallet.chainId}
+          writeBlock={writeBlock} run={run} onRefresh={refreshLicenses}
+          datasetAccess={datasetAccess.progress} onAccessDataset={accessDataset}
+        />
       </div>
       <div id="audit-tabpanel" className="tab-panel" role="tabpanel" aria-labelledby="audit-tab"
         hidden={selectedTab !== "audit"} tabIndex={0}>

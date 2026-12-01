@@ -7,7 +7,8 @@ import { sepolia } from "./blockchain/config";
 import { submitAssetRegistration } from "./blockchain/contractWrites";
 import type { RunTransaction } from "./hooks/useContractTransaction";
 
-export function RegisterAssetForm({ provider, address, chainId, writeBlock, run, onConfirmed }: {
+export function RegisterAssetForm({ hidden, provider, address, chainId, writeBlock, run, onConfirmed }: {
+  hidden: boolean;
   provider?: EIP1193Provider;
   address?: Address;
   chainId?: number;
@@ -60,7 +61,7 @@ export function RegisterAssetForm({ provider, address, chainId, writeBlock, run,
   }
 
   return (
-    <section className="panel registration-panel" aria-labelledby="registration-title">
+    <section id="register-asset" hidden={hidden} className="panel registration-panel" aria-labelledby="registration-title">
       <h2 id="registration-title">Register Data Asset</h2>
       <p id="registration-help" className="subtle">
         Use a synthetic test hash and keep the dataset off-chain.

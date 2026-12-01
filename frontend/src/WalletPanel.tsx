@@ -15,7 +15,7 @@ export function WalletPanel({ available, address, chainId, pending, error, conne
       <h2 id="wallet-title">MetaMask wallet</h2>
       <dl className="wallet-details">
         <div>
-          <dt className="wallet-account-label">Connected account</dt>
+          <dt>Connected account</dt>
           <dd>
             {address ? (
               <AccountAddress address={address} />
