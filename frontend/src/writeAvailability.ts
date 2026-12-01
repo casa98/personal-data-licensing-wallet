@@ -4,7 +4,7 @@ import type { OperationIdentifier, TransactionState } from "./hooks/useContractT
 
 export type WriteBlock = {
   message: string;
-  target: "#wallet-panel" | "#transaction-feedback";
+  target: "#wallet-panel" | "#transaction-feedback" | "#licenses";
   transaction?: Exclude<TransactionState, { status: "idle" }>;
 };
 

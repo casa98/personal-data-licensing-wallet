@@ -3,7 +3,7 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import type { Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { getAddress, maxUint256 } from "viem";
+import { getAddress, maxUint256, stringToHex } from "viem";
 import App from "./App";
 import { AuditRangeError, readAuditHistory } from "./blockchain/auditHistory";
 import { readAssets, readLicenseRequests, readLicenses, readLicenseValidity } from "./blockchain/contractReads";
@@ -71,6 +71,7 @@ beforeEach(() => {
 afterEach(() => {
   act(() => root.unmount());
   container.remove();
+  vi.useRealTimers();
   vi.unstubAllGlobals();
   vi.resetAllMocks();
 });
@@ -131,14 +132,17 @@ it("can retry a failed public read", async () => {
   expect(container.querySelector('[role="alert"]')).toBeNull();
 });
 
-function stubMetaMask(chainId: string, accounts: string[] = []) {
+function stubMetaMask(chainId: string, accounts: string[] = [], sign = vi.fn(async () => `0x${"11".repeat(65)}`)) {
   type WalletEventArgs = [string] | [string[]];
-  const listeners = new Map<string, (...args: WalletEventArgs) => void>();
-  const request = vi.fn(async ({ method }: { method: string }) => {
+  type Listener = (...args: WalletEventArgs) => void;
+  const listeners = new Map<string, Listener>();
+  const subscriptions = new Map<string, Set<Listener>>();
+  const request = vi.fn(async ({ method }: { method: string; params?: unknown }) => {
     switch (method) {
       case "eth_accounts": return accounts;
       case "eth_requestAccounts": return [owner];
       case "eth_chainId": return chainId;
+      case "personal_sign": return sign();
       case "wallet_switchEthereumChain":
         chainId = "0xaa36a7";
         listeners.get("chainChanged")?.(chainId);
@@ -149,8 +153,18 @@ function stubMetaMask(chainId: string, accounts: string[] = []) {
   vi.stubGlobal("ethereum", {
     isMetaMask: true,
     request,
-    on: (event: string, handler: (...args: WalletEventArgs) => void) => listeners.set(event, handler),
-    removeListener: (event: string) => listeners.delete(event),
+    on: (event: string, handler: Listener) => {
+      const callbacks = subscriptions.get(event) ?? new Set<Listener>();
+      callbacks.add(handler);
+      subscriptions.set(event, callbacks);
+      listeners.set(event, (...args) => {
+        const [value] = args;
+        if (event === "accountsChanged" && Array.isArray(value)) accounts = value;
+        if (event === "chainChanged" && typeof value === "string") chainId = value;
+        callbacks.forEach((callback) => callback(...args));
+      });
+    },
+    removeListener: (event: string, handler: Listener) => subscriptions.get(event)?.delete(handler),
   });
   return { request, listeners };
 }
@@ -1202,4 +1216,257 @@ it("keeps acknowledgement guidance on all affected licenses after confirmation b
   await clickButton("I’ve checked the transaction");
   expect(findButton("Revoke License #1")?.disabled).toBe(false);
   expect(submitLicenseRevocation).toHaveBeenCalledTimes(1);
+});
+
+const accessLicense = { ...grantedLicense, accepted: true };
+const challengeId = "a".repeat(64);
+const challengeMessage = "Personal Data Licensing Wallet\nExact challenge for Päev   ";
+const challengeResponse = (id = challengeId) => Response.json({
+  challengeId: id, message: challengeMessage, expiresAt: "2026-11-30T21:40:00.000Z",
+}, { status: 201 });
+const datasetResponse = () => new Response(new Uint8Array([0x00, 0xff]), {
+  headers: { "Content-Type": "application/octet-stream", "Content-Disposition": 'attachment; filename="test.json"' },
+});
+
+function stubDownload() {
+  const createObjectURL = vi.fn(() => "blob:dataset");
+  const revokeObjectURL = vi.fn();
+  vi.stubGlobal("URL", class extends URL {
+    static createObjectURL = createObjectURL;
+    static revokeObjectURL = revokeObjectURL;
+  });
+  const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+  return { createObjectURL, click };
+}
+
+it("offers dataset access only for active received licenses and requires Sepolia", async () => {
+  vi.mocked(readLicenses).mockResolvedValue({ timestamp: 1000n, licenses: [
+    accessLicense, { ...accessLicense, id: 2n, revoked: true }, { ...grantedLicense, id: 3n },
+    { ...accessLicense, id: 4n, expiresAt: 1000n },
+  ] });
+  const { listeners, request } = stubMetaMask("0x1", [owner]);
+  await renderApp();
+  expect(findButton("Access Dataset for License #1")).toBeUndefined();
+
+  act(() => listeners.get("accountsChanged")?.([consumer1]));
+  expect(findButton("Access Dataset for License #1")?.disabled).toBe(true);
+  expect(container.textContent).toContain("Switch MetaMask to Sepolia to access the dataset.");
+  for (const id of [2, 3, 4]) expect(findButton(`Access Dataset for License #${id}`)).toBeUndefined();
+
+  let finishSwitch!: (value: null) => void;
+  request.mockImplementationOnce(() => new Promise((resolve) => { finishSwitch = resolve; }));
+  await clickButton("Switch to Sepolia");
+  act(() => listeners.get("chainChanged")?.("0xaa36a7"));
+  expect(findButton("Access Dataset for License #1")?.disabled).toBe(true);
+  await act(async () => finishSwitch(null));
+  expect(findButton("Access Dataset for License #1")?.disabled).toBe(false);
+});
+
+it("signs the exact challenge with the initiating account and starts the binary download", async () => {
+  vi.mocked(readLicenses).mockResolvedValue({ timestamp: 1000n, licenses: [{ ...accessLicense, id: maxUint256 }] });
+  const signature = `0x${"11".repeat(65)}`;
+  const { request } = stubMetaMask("0xaa36a7", [consumer1]);
+  const fetch = vi.fn<typeof globalThis.fetch>()
+    .mockResolvedValueOnce(challengeResponse()).mockResolvedValueOnce(datasetResponse());
+  vi.stubGlobal("fetch", fetch);
+  const { click, createObjectURL } = stubDownload();
+  try {
+    await renderApp();
+    await clickButton(`Access Dataset for License #${maxUint256}`);
+
+    expect(fetch).toHaveBeenNthCalledWith(1, "/api/auth/challenge", expect.objectContaining({
+      method: "POST", body: JSON.stringify({ licenseId: maxUint256.toString(), address: consumer1 }),
+    }));
+    expect(request.mock.calls.map(([call]) => call).filter(({ method }) => method === "personal_sign"))
+      .toEqual([{ method: "personal_sign", params: [stringToHex(challengeMessage), consumer1] }]);
+    expect(fetch).toHaveBeenNthCalledWith(2, `/api/licenses/${maxUint256}/dataset`, expect.objectContaining({
+      method: "POST", body: JSON.stringify({ challengeId, signature }),
+    }));
+    expect(createObjectURL).toHaveBeenCalledTimes(1);
+    expect(click).toHaveBeenCalledTimes(1);
+    expect(container.textContent).toContain("Download initiated.");
+    expect(findButton(`Access Dataset for License #${maxUint256}`)?.disabled).toBe(false);
+    expect(submitAssetRegistration).not.toHaveBeenCalled();
+  } finally {
+    click.mockRestore();
+  }
+});
+
+it("blocks duplicate access and competing wallet actions until an invalidated signature prompt settles", async () => {
+  vi.useFakeTimers();
+  vi.mocked(readLicenses).mockResolvedValue({ timestamp: 1000n, licenses: [accessLicense, { ...accessLicense, id: 2n }] });
+  let finishSignature!: (value: string) => void;
+  const sign = vi.fn(() => new Promise<string>((resolve) => { finishSignature = resolve; }));
+  const { listeners, request } = stubMetaMask("0xaa36a7", [consumer1], sign);
+  const fetch = vi.fn<typeof globalThis.fetch>().mockResolvedValueOnce(challengeResponse());
+  vi.stubGlobal("fetch", fetch);
+  await renderApp();
+
+  const first = findButton("Access Dataset for License #1")!;
+  const second = findButton("Access Dataset for License #2")!;
+  await act(async () => { first.click(); second.click(); });
+  expect(fetch).toHaveBeenCalledTimes(1);
+  expect(sign).toHaveBeenCalledTimes(1);
+  expect(second.disabled).toBe(true);
+  expect(findButton("Register Asset")?.disabled).toBe(true);
+  expect(first.closest("article")?.textContent).toContain("Waiting for your signature in MetaMask…");
+  expect(second.closest("article")?.textContent).not.toContain("Waiting for your signature in MetaMask…");
+
+  act(() => listeners.get("accountsChanged")?.([]));
+  expect(findButton("Access Dataset for License #1")).toBeUndefined();
+  expect(findButton("Connect MetaMask")?.disabled).toBe(true);
+  expect(container.querySelector("#wallet-panel [role='status']")?.textContent).toContain("Dataset access is in progress.");
+  await act(async () => { await vi.advanceTimersByTimeAsync(100_000); });
+  expect(findButton("Connect MetaMask")?.disabled).toBe(true);
+  act(() => listeners.get("accountsChanged")?.([consumer1]));
+  expect(findButton("Access Dataset for License #1")?.disabled).toBe(true);
+  await act(async () => finishSignature(`0x${"11".repeat(65)}`));
+  expect(fetch).toHaveBeenCalledTimes(1);
+  expect(container.textContent).toContain("The MetaMask account or network changed.");
+  expect(container.querySelector("#wallet-panel [role='status']")).toBeNull();
+  expect(findButton("Access Dataset for License #1")?.disabled).toBe(false);
+
+  act(() => listeners.get("chainChanged")?.("0x1"));
+  await clickButton("Switch to Sepolia");
+  expect(request).toHaveBeenCalledWith(expect.objectContaining({ method: "wallet_switchEthereumChain" }));
+});
+
+it("discards a late dataset response after switching networks and back", async () => {
+  vi.mocked(readLicenses).mockResolvedValue({ timestamp: 1000n, licenses: [accessLicense] });
+  const { listeners } = stubMetaMask("0xaa36a7", [consumer1]);
+  let finishDataset!: (response: Response) => void;
+  const fetch = vi.fn<typeof globalThis.fetch>().mockResolvedValueOnce(challengeResponse())
+    .mockImplementationOnce(() => new Promise((resolve) => { finishDataset = resolve; }));
+  vi.stubGlobal("fetch", fetch);
+  await renderApp();
+  await clickButton("Access Dataset for License #1");
+  expect(container.textContent).toContain("Requesting the dataset…");
+  const signal = fetch.mock.calls[1]?.[1]?.signal;
+
+  act(() => {
+    listeners.get("chainChanged")?.("0x1");
+    listeners.get("chainChanged")?.("0xaa36a7");
+  });
+  expect(signal?.aborted).toBe(true);
+  const response = datasetResponse();
+  const blob = vi.spyOn(response, "blob");
+  const { click, createObjectURL } = stubDownload();
+  try {
+    await act(async () => finishDataset(response));
+    expect(blob).not.toHaveBeenCalled();
+    expect(createObjectURL).not.toHaveBeenCalled();
+    expect(click).not.toHaveBeenCalled();
+    expect(container.textContent).toContain("The MetaMask account or network changed.");
+    expect(findButton("Register Asset")?.disabled).toBe(false);
+  } finally {
+    click.mockRestore();
+  }
+});
+
+it("reports MetaMask rejection and retries with a fresh challenge after the guard releases", async () => {
+  vi.mocked(readLicenses).mockResolvedValue({ timestamp: 1000n, licenses: [accessLicense] });
+  const sign = vi.fn(async () => `0x${"11".repeat(65)}`)
+    .mockRejectedValueOnce(Object.assign(new Error("Private wallet error"), { code: 4001 }));
+  stubMetaMask("0xaa36a7", [consumer1], sign);
+  const newChallengeId = "b".repeat(64);
+  const fetch = vi.fn<typeof globalThis.fetch>().mockResolvedValueOnce(challengeResponse())
+    .mockResolvedValueOnce(challengeResponse(newChallengeId))
+    .mockResolvedValueOnce(Response.json({ error: "dataset_not_found" }, { status: 404 }));
+  vi.stubGlobal("fetch", fetch);
+  await renderApp();
+
+  await clickButton("Access Dataset for License #1");
+  expect(container.textContent).toContain("Dataset access signature declined in MetaMask.");
+  expect(container.textContent).not.toContain("Private wallet error");
+  expect(fetch).toHaveBeenCalledTimes(1);
+  expect(findButton("Access Dataset for License #1")?.disabled).toBe(false);
+
+  await clickButton("Access Dataset for License #1");
+  expect(fetch.mock.calls.map(([path]) => path)).toEqual([
+    "/api/auth/challenge", "/api/auth/challenge", "/api/licenses/1/dataset",
+  ]);
+  expect(JSON.parse(String(fetch.mock.calls[2]?.[1]?.body))).toEqual({ challengeId: newChallengeId, signature: `0x${"11".repeat(65)}` });
+  expect(container.textContent).toContain("No dataset is available for this license.");
+  expect(findButton("Register Asset")?.disabled).toBe(false);
+});
+
+it("keeps dataset access unavailable during transaction approval and until an unconfirmed transaction is acknowledged", async () => {
+  vi.mocked(readLicenses).mockResolvedValue({ timestamp: 1000n, licenses: [accessLicense] });
+  let finishSubmission!: (hash: typeof transactionHash) => void;
+  vi.mocked(submitAssetRegistration).mockImplementationOnce(({ onWalletConfirmation }) => {
+    onWalletConfirmation();
+    return new Promise((resolve) => { finishSubmission = resolve; });
+  });
+  vi.mocked(confirmContractTransaction).mockRejectedValueOnce(new Error("Receipt unavailable"));
+  const { request } = stubMetaMask("0xaa36a7", [consumer1]);
+  const fetch = vi.fn();
+  vi.stubGlobal("fetch", fetch);
+  await renderApp();
+  setInput("category", "Sample");
+  setInput("dataHash", newHash);
+  await clickButton("Register Asset");
+
+  expect(findButton("Access Dataset for License #1")?.disabled).toBe(true);
+  await clickButton("Access Dataset for License #1");
+  expect(fetch).not.toHaveBeenCalled();
+  await act(async () => finishSubmission(transactionHash));
+  expect(findButton("Access Dataset for License #1")?.disabled).toBe(true);
+  expect(request.mock.calls.some(([{ method }]) => method === "personal_sign")).toBe(false);
+  await clickButton("I’ve checked the transaction");
+  expect(findButton("Access Dataset for License #1")?.disabled).toBe(false);
+});
+
+it.each([
+  { stage: "challenge", deadline: 15_000, message: "The dataset challenge request timed out." },
+  { stage: "dataset body", deadline: 90_000, message: "The dataset request timed out." },
+])("releases the wallet guard when the $stage times out", async ({ stage, deadline, message }) => {
+  vi.useFakeTimers();
+  vi.mocked(readLicenses).mockResolvedValue({ timestamp: 1000n, licenses: [accessLicense] });
+  stubMetaMask("0xaa36a7", [consumer1]);
+  const untilAborted = (signal: AbortSignal) => new Promise<never>((_resolve, reject) => {
+    signal.addEventListener("abort", () => reject(signal.reason), { once: true });
+  });
+  const fetch = vi.fn<typeof globalThis.fetch>();
+  if (stage === "challenge") {
+    fetch.mockImplementationOnce((_path, options) => untilAborted(options!.signal!));
+  } else {
+    fetch.mockResolvedValueOnce(challengeResponse()).mockImplementationOnce(async (_path, options) => {
+      const response = datasetResponse();
+      vi.spyOn(response, "blob").mockImplementation(() => untilAborted(options!.signal!));
+      return response;
+    });
+  }
+  vi.stubGlobal("fetch", fetch);
+  await renderApp();
+  await clickButton("Access Dataset for License #1");
+  const signal = fetch.mock.lastCall?.[1]?.signal;
+
+  await act(async () => { await vi.advanceTimersByTimeAsync(deadline - 1); });
+  expect(signal?.aborted).toBe(false);
+  expect(findButton("Register Asset")?.disabled).toBe(true);
+
+  await act(async () => { await vi.advanceTimersByTimeAsync(1); });
+  expect(signal?.aborted).toBe(true);
+  expect(container.textContent).toContain(message);
+  expect(container.querySelector("#wallet-panel [role='status']")).toBeNull();
+  expect(findButton("Access Dataset for License #1")?.disabled).toBe(false);
+
+  setInput("category", "Sample");
+  setInput("dataHash", newHash);
+  await clickButton("Register Asset");
+  expect(submitAssetRegistration).toHaveBeenCalledTimes(1);
+});
+
+it("keeps MetaMask closed when the challenge response is malformed and allows a retry", async () => {
+  vi.mocked(readLicenses).mockResolvedValue({ timestamp: 1000n, licenses: [accessLicense] });
+  const { request } = stubMetaMask("0xaa36a7", [consumer1]);
+  const fetch = vi.fn<typeof globalThis.fetch>().mockResolvedValueOnce(Response.json({ challengeId }, { status: 201 }));
+  vi.stubGlobal("fetch", fetch);
+  await renderApp();
+  await clickButton("Access Dataset for License #1");
+
+  expect(request.mock.calls.some(([{ method }]) => method === "personal_sign")).toBe(false);
+  expect(fetch).toHaveBeenCalledTimes(1);
+  expect(container.textContent).toContain("The dataset service returned an unexpected response.");
+  expect(findButton("Access Dataset for License #1")?.disabled).toBe(false);
 });

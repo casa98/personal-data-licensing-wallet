@@ -3,8 +3,6 @@ import {
   ChainMismatchError,
   ContractFunctionRevertedError,
   InsufficientFundsError,
-  createWalletClient,
-  custom,
   isAddressEqual,
 } from "viem";
 import type { Address, EIP1193Provider, Hash } from "viem";
@@ -13,6 +11,7 @@ import { dataLicensingAbi } from "./abi";
 import type { LicensePurpose } from "./config";
 import { dataLicensingAddress, sepolia } from "./config";
 import { publicClient } from "./publicClient";
+import { createSepoliaWalletClient } from "./walletClient";
 
 function transactionError(error: unknown, fallback: string) {
   const isRejection = (cause: unknown) =>
@@ -44,10 +43,6 @@ type WalletWrite = {
 };
 
 const contract = { abi: dataLicensingAbi, address: dataLicensingAddress } as const;
-
-function createSepoliaWalletClient(provider: EIP1193Provider) {
-  return createWalletClient({ chain: sepolia, transport: custom(provider, { retryCount: 0 }) });
-}
 
 async function submitContractWrite(
   { provider, account, onWalletConfirmation }: WalletWrite,

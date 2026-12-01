@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { KeyboardEvent } from "react";
 import { AssetPanel } from "./AssetPanel";
 import { AuditHistoryPanel } from "./AuditHistoryPanel";
@@ -8,12 +8,15 @@ import { LicenseRequestsPanel } from "./LicenseRequestsPanel";
 import { RequestLicenseForm } from "./RequestLicenseForm";
 import { RegisterAssetForm } from "./RegisterAssetForm";
 import { TransactionFeedback } from "./TransactionFeedback";
-import { dataLicensingAddress, explorerAddressUrl } from "./blockchain/config";
+import { dataLicensingAddress, explorerAddressUrl, sepolia } from "./blockchain/config";
 import { readAssets, readLicenseRequests, readLicenses } from "./blockchain/contractReads";
 import type { AssetReadState, LicenseReadState, RequestReadState } from "./blockchain/contractReads";
 import { useContractTransaction } from "./hooks/useContractTransaction";
+import type { RunTransaction } from "./hooks/useContractTransaction";
+import { useDatasetAccess } from "./hooks/useDatasetAccess";
 import { useWallet } from "./hooks/useWallet";
 import { writeAvailability } from "./writeAvailability";
+import type { WriteBlock } from "./writeAvailability";
 
 const tabs = [
   { id: "wallet", label: "Licensing Wallet" },
@@ -23,8 +26,11 @@ type TabId = typeof tabs[number]["id"];
 
 export default function App() {
   const wallet = useWallet();
-  const { transaction, blocked, run, acknowledge } = useContractTransaction();
-  const writeBlock = writeAvailability(wallet.pending, transaction, blocked);
+  const { transaction, blocked, run: runTransaction, acknowledge } = useContractTransaction();
+  const datasetAccess = useDatasetAccess();
+  const walletOperation = useRef(false);
+  const writeBlock: WriteBlock | undefined = writeAvailability(wallet.pending, transaction, blocked) ??
+    (datasetAccess.busy ? { message: "Dataset access is in progress.", target: "#licenses" } : undefined);
   const [selectedTab, setSelectedTab] = useState<TabId>("wallet");
   const [focusedTab, setFocusedTab] = useState<TabId>();
   const [auditMounted, setAuditMounted] = useState(false);
@@ -37,6 +43,24 @@ export default function App() {
   const [selectedAssetId, setSelectedAssetId] = useState<bigint>();
   const assets = read.status === "ready" ? read.list.assets : [];
   const selectedAsset = assets.find(({ id }) => id === selectedAssetId);
+
+  async function withWalletOperation(action: () => Promise<void>) {
+    if (walletOperation.current) return;
+    walletOperation.current = true;
+    try {
+      await action();
+    } finally {
+      walletOperation.current = false;
+    }
+  }
+
+  const run: RunTransaction = (operation) => withWalletOperation(() => runTransaction(operation));
+
+  function accessDataset(licenseId: bigint) {
+    const { provider, address, chainId } = wallet;
+    if (!provider || !address || chainId !== sepolia.id || writeBlock) return;
+    void withWalletOperation(() => datasetAccess.run(licenseId, address, provider));
+  }
 
   function activateTab(tab: TabId) {
     setSelectedTab(tab);
@@ -186,10 +210,15 @@ export default function App() {
             read={licenses} assets={assets} assetReadStatus={read.status}
             provider={wallet.provider} address={wallet.address} chainId={wallet.chainId}
             writeBlock={writeBlock} run={run} onRefresh={refreshLicenses}
+            datasetAccess={datasetAccess.progress} onAccessDataset={accessDataset}
           />
         </div>
         <div className="panel-column">
-          <WalletPanel {...wallet} />
+          <WalletPanel {...wallet} transactionBusy={blocked && transaction.status !== "unconfirmed"}
+            datasetAccessBusy={datasetAccess.busy}
+            connect={() => withWalletOperation(wallet.connect)}
+            switchToSepolia={() => withWalletOperation(wallet.switchToSepolia)}
+          />
           <RegisterAssetForm
             provider={wallet.provider}
             address={wallet.address}

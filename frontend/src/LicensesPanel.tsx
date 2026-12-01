@@ -8,6 +8,7 @@ import { licensePurposes, sepolia } from "./blockchain/config";
 import { readLicenseValidity } from "./blockchain/contractReads";
 import { submitLicenseAcceptance, submitLicenseRevocation } from "./blockchain/contractWrites";
 import type { RunTransaction } from "./hooks/useContractTransaction";
+import type { DatasetAccessProgress } from "./hooks/useDatasetAccess";
 import { formatLicenseTimestamp, licenseStatus } from "./licenseStatus";
 import type { License, LicenseReadState } from "./blockchain/contractReads";
 
@@ -21,11 +22,20 @@ type LicenseActions = {
 };
 type Asset = { id: bigint; owner: Address; category: string };
 type Validity = { status: "idle" | "checking" | "error" } | { status: "checked"; valid: boolean };
+const accessFeedback = {
+  challenge: "Requesting a dataset access challenge…",
+  signature: "Waiting for your signature in MetaMask…",
+  dataset: "Requesting the dataset…",
+  downloaded: "Download initiated.",
+};
 
-function LicenseCard({ license, asset, timestamp, provider, address, chainId, writeBlock, run, onRefresh }: LicenseActions & {
+function LicenseCard({ license, asset, timestamp, provider, address, chainId, writeBlock, run, onRefresh,
+  datasetAccess, onAccessDataset }: LicenseActions & {
   license: License;
   asset?: Asset;
   timestamp: bigint;
+  datasetAccess?: DatasetAccessProgress;
+  onAccessDataset?: (licenseId: bigint) => void;
 }) {
   const [validity, setValidity] = useState<Validity>({ status: "idle" });
   const checking = useRef(false);
@@ -51,6 +61,8 @@ function LicenseCard({ license, asset, timestamp, provider, address, chainId, wr
   const temporaryBlock = feedback ?? walletBlock;
   const canAccept = acceptanceEligible && !temporaryBlock;
   const canRevoke = revocationEligible && !temporaryBlock;
+  const accessEligible = Boolean(onAccessDataset && isRecipient && status === "Active");
+  const canAccess = accessEligible && Boolean(provider) && chainId === sepolia.id && !writeBlock;
 
   function write(accept: boolean) {
     if (!provider || !address || (accept ? !canAccept : !canRevoke)) return;
@@ -103,11 +115,21 @@ function LicenseCard({ license, asset, timestamp, provider, address, chainId, wr
         <button type="button" className="button-secondary" aria-label={`Check validity of License #${license.id}`} disabled={validity.status === "checking"} onClick={checkValidity}>
           Check validity
         </button>
+        {accessEligible && <button type="button" aria-label={`Access Dataset for License #${license.id}`}
+          disabled={!canAccess} onClick={() => { if (canAccess) onAccessDataset?.(license.id); }}>
+          Access Dataset
+        </button>}
       </div>
       {revocationEligible && <p className="subtle feedback">Revocation cannot be undone for this license. It prevents future valid access, but cannot remove copies already obtained.</p>}
       {(acceptanceEligible || revocationEligible) && temporaryBlock && (
         <p className="subtle feedback"><a href={temporaryBlock.target}>{temporaryBlock.message}</a></p>
       )}
+      {accessEligible && provider && chainId !== sepolia.id && (
+        <p className="subtle feedback"><a href="#wallet-panel">Switch MetaMask to Sepolia to access the dataset.</a></p>
+      )}
+      {datasetAccess && <p className={datasetAccess.status === "error" ? "error feedback" : "feedback"} role="status" aria-atomic="true">
+        {datasetAccess.status === "error" ? datasetAccess.message : accessFeedback[datasetAccess.status]}
+      </p>}
       <div className={`feedback validity-result ${validity.status === "error" ? "error" : validity.status === "checked" ? (validity.valid ? "validity-positive" : "validity-neutral") : ""}`} role="status">
         {validity.status === "checking" && "Checking validity…"}
         {validity.status === "error" && "Unable to check validity. Use Check validity to retry."}
@@ -123,20 +145,26 @@ function LicenseCard({ license, asset, timestamp, provider, address, chainId, wr
   );
 }
 
-export function LicensesPanel({ read, assets, assetReadStatus, ...actions }: LicenseActions & {
+export function LicensesPanel({ read, assets, assetReadStatus, datasetAccess, onAccessDataset, ...actions }: LicenseActions & {
   read: LicenseReadState;
   assets: Asset[];
   assetReadStatus: "loading" | "error" | "ready";
+  datasetAccess: DatasetAccessProgress;
+  onAccessDataset: (licenseId: bigint) => void;
 }) {
   const { address, onRefresh } = actions;
   const received = read.status === "ready" && address
     ? read.licenses.filter((license) => isAddressEqual(address, license.recipient)) : [];
   const granted = read.status === "ready" && address && assetReadStatus === "ready"
     ? read.licenses.filter((license) => assets.some((asset) => asset.id === license.dataAssetId && isAddressEqual(address, asset.owner))) : [];
-  function card(license: License) {
+  function card(license: License, isReceived: boolean) {
     if (read.status !== "ready") return null;
+    const showAccessProgress = isReceived && datasetAccess?.licenseId === license.id && address &&
+      isAddressEqual(datasetAccess.account, address);
     return <LicenseCard key={license.id.toString()} license={license} timestamp={read.timestamp}
-      asset={assets.find(({ id }) => id === license.dataAssetId)} {...actions} />;
+      asset={assets.find(({ id }) => id === license.dataAssetId)} {...actions}
+      onAccessDataset={isReceived ? onAccessDataset : undefined}
+      datasetAccess={showAccessProgress ? datasetAccess : undefined} />;
   }
   return (
     <section id="licenses" tabIndex={-1} className="panel asset-panel request-panel" aria-labelledby="licenses-title" aria-busy={read.status === "loading"}>
@@ -156,10 +184,10 @@ export function LicensesPanel({ read, assets, assetReadStatus, ...actions }: Lic
             <h3 id="granted-licenses-title">Granted licenses</h3>
             {assetReadStatus === "loading" ? <p>Loading assets to determine granted licenses…</p>
               : assetReadStatus === "error" ? <p>Assets are unavailable. Retry the asset read to determine granted licenses.</p>
-              : granted.map(card)}
+              : granted.map((license) => card(license, false))}
           </section>}
           {received.length > 0 && <section className="request-group" aria-labelledby="received-licenses-title">
-            <h3 id="received-licenses-title">Received licenses</h3>{received.map(card)}
+            <h3 id="received-licenses-title">Received licenses</h3>{received.map((license) => card(license, true))}
           </section>}
           {assetReadStatus === "ready" && granted.length === 0 && received.length === 0 && <p className="feedback">No licenses associated with this account.</p>}
         </>
