@@ -1,0 +1,63 @@
+<mxfile host="app.diagrams.net">
+  <diagram id="dataset-provisioning" name="Dataset provisioning">
+    <mxGraphModel grid="1" page="1" pageWidth="920" pageHeight="540" background="#ffffff">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="file" value="&lt;div style=&quot;font-size:22px;font-weight:bold;color:#214f82&quot;&gt;Local file&lt;/div&gt;&lt;div style=&quot;font-size:16px;color:#435a70;margin-top:5px&quot;&gt;Exact dataset bytes&lt;/div&gt;" style="rounded=1;arcSize=14;fillColor=#eff6ff;strokeColor=#abc6e8;align=left;verticalAlign=top;spacingLeft=17;spacingTop=10;whiteSpace=wrap;html=1;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="65" y="36" width="320" height="86" />
+        </mxCell>
+        <mxCell id="asset" value="&lt;div style=&quot;font-size:22px;font-weight:bold;color:#815815&quot;&gt;Registered Sepolia asset&lt;/div&gt;&lt;div style=&quot;font-size:16px;color:#435a70;margin-top:5px&quot;&gt;Asset ID and expected SHA-256&lt;/div&gt;" style="rounded=1;arcSize=14;fillColor=#fff7e8;strokeColor=#dfc18d;align=left;verticalAlign=top;spacingLeft=17;spacingTop=10;whiteSpace=wrap;html=1;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="535" y="36" width="320" height="86" />
+        </mxCell>
+        <mxCell id="cli" value="&lt;div style=&quot;font-size:22px;font-weight:bold;color:#22644e&quot;&gt;Provisioning CLI&lt;/div&gt;&lt;div style=&quot;font-size:16px;color:#435a70;margin-top:5px&quot;&gt;Hash the local file&lt;/div&gt;&lt;div style=&quot;font-size:16px;color:#435a70;margin-top:3px&quot;&gt;Compare with the on-chain hash&lt;/div&gt;" style="rounded=1;arcSize=14;fillColor=#edf8f3;strokeColor=#a8d1bf;align=left;verticalAlign=top;spacingLeft=17;spacingTop=10;whiteSpace=wrap;html=1;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="295" y="211" width="330" height="106" />
+        </mxCell>
+        <mxCell id="row" value="&lt;div style=&quot;font-size:22px;font-weight:bold;color:#22644e&quot;&gt;PostgreSQL row&lt;/div&gt;&lt;div style=&quot;font-size:16px;color:#435a70;margin-top:5px&quot;&gt;Asset ID, filename and&lt;/div&gt;&lt;div style=&quot;font-size:16px;color:#435a70;margin-top:3px&quot;&gt;original file bytes&lt;/div&gt;" style="rounded=1;arcSize=14;fillColor=#edf8f3;strokeColor=#a8d1bf;align=left;verticalAlign=top;spacingLeft=17;spacingTop=10;whiteSpace=wrap;html=1;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="65" y="410" width="320" height="103" />
+        </mxCell>
+        <mxCell id="stop" value="&lt;div style=&quot;font-size:22px;font-weight:bold;color:#943e37&quot;&gt;Stop without inserting&lt;/div&gt;&lt;div style=&quot;font-size:16px;color:#435a70;margin-top:5px&quot;&gt;Keep the local database intact&lt;/div&gt;" style="rounded=1;arcSize=14;fillColor=#fff1f0;strokeColor=#e6b3ae;align=left;verticalAlign=top;spacingLeft=17;spacingTop=10;whiteSpace=wrap;html=1;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="535" y="410" width="320" height="103" />
+        </mxCell>
+        <mxCell id="item-1" style="edgeStyle=segmentEdgeStyle;rounded=0;strokeColor=#214f82;strokeWidth=2;endArrow=block;endFill=1;dashed=0;exitX=0.5;exitY=1.0;exitPerimeter=0;entryX=0.24242424242424243;entryY=0.0;entryPerimeter=0;" edge="1" parent="1" source="file" target="cli">
+          <mxGeometry as="geometry" relative="1">
+            <Array as="points">
+              <mxPoint x="225" y="164" />
+              <mxPoint x="375" y="164" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="item-2" style="edgeStyle=segmentEdgeStyle;rounded=0;strokeColor=#815815;strokeWidth=2;endArrow=block;endFill=1;dashed=0;exitX=0.5;exitY=1.0;exitPerimeter=0;entryX=0.7575757575757576;entryY=0.0;entryPerimeter=0;" edge="1" parent="1" source="asset" target="cli">
+          <mxGeometry as="geometry" relative="1">
+            <Array as="points">
+              <mxPoint x="695" y="164" />
+              <mxPoint x="545" y="164" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="item-3" style="edgeStyle=segmentEdgeStyle;rounded=0;strokeColor=#22644e;strokeWidth=2;endArrow=block;endFill=1;dashed=0;exitX=0.24242424242424243;exitY=1.0;exitPerimeter=0;entryX=0.5;entryY=0.0;entryPerimeter=0;" edge="1" parent="1" source="cli" target="row">
+          <mxGeometry as="geometry" relative="1">
+            <Array as="points">
+              <mxPoint x="375" y="366" />
+              <mxPoint x="225" y="366" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="item-4" style="edgeStyle=segmentEdgeStyle;rounded=0;strokeColor=#943e37;strokeWidth=2;endArrow=block;endFill=1;dashed=0;exitX=0.7575757575757576;exitY=1.0;exitPerimeter=0;entryX=0.5;entryY=0.0;entryPerimeter=0;" edge="1" parent="1" source="cli" target="stop">
+          <mxGeometry as="geometry" relative="1">
+            <Array as="points">
+              <mxPoint x="545" y="366" />
+              <mxPoint x="695" y="366" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="item-5" value="Match" style="text;html=1;align=center;verticalAlign=middle;fillColor=none;strokeColor=none;fontSize=16;fontStyle=1;fontColor=#22644e;spacing=0;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="271.5" y="336" width="57" height="23" />
+        </mxCell>
+        <mxCell id="item-6" value="Mismatch" style="text;html=1;align=center;verticalAlign=middle;fillColor=none;strokeColor=none;fontSize=16;fontStyle=1;fontColor=#943e37;spacing=0;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="578.5" y="336" width="83" height="23" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

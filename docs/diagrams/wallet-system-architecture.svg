@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="730" viewBox="0 0 1200 730" role="img" aria-labelledby="title description">
+  <title id="title">Personal Data Licensing Wallet architecture</title>
+  <desc id="description">React uses MetaMask for signing, reads Sepolia through a public RPC, and requests downloads through Vite and Express. Express checks the signer and license, then verifies PostgreSQL bytes. A separate local CLI verifies and provisions those bytes.</desc>
+  <defs>
+    <marker id="local-arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto-start-reverse"><path d="M1 1l6 3-6 3z" fill="#526e85"/></marker>
+    <marker id="chain-arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto-start-reverse"><path d="M1 1l6 3-6 3z" fill="#976719"/></marker>
+  </defs>
+  <rect width="1200" height="730" rx="20" fill="#ffffff"/>
+  <rect x="24" y="28" width="296" height="630" rx="18" fill="#eff6ff" stroke="#abc6e8" stroke-width="1.5"/>
+  <text x="47" y="67" font-family="system-ui, -apple-system, sans-serif" font-size="23" font-weight="700" text-anchor="start" fill="#214f82">Browser</text>
+  <rect x="350" y="28" width="472" height="630" rx="18" fill="#edf8f3" stroke="#a8d1bf" stroke-width="1.5"/>
+  <text x="373" y="67" font-family="system-ui, -apple-system, sans-serif" font-size="23" font-weight="700" text-anchor="start" fill="#22644e">Local services</text>
+  <rect x="876" y="28" width="300" height="630" rx="18" fill="#fff7e8" stroke="#dfc18d" stroke-width="1.5"/>
+  <text x="899" y="67" font-family="system-ui, -apple-system, sans-serif" font-size="23" font-weight="700" text-anchor="start" fill="#815815">External network</text>
+  <rect x="48" y="170" width="248" height="106" rx="12" fill="#ffffff" stroke="#abc6e8" stroke-width="1.5"/>
+  <text x="63" y="201" font-family="system-ui, -apple-system, sans-serif" font-size="18" font-weight="700" text-anchor="start" fill="#214f82">React frontend</text>
+  <text x="63" y="228" font-family="system-ui, -apple-system, sans-serif" font-size="13" font-weight="400" text-anchor="start" fill="#435a70">TypeScript and Viem</text>
+  <text x="63" y="247" font-family="system-ui, -apple-system, sans-serif" font-size="13" font-weight="400" text-anchor="start" fill="#435a70">Public reads and wallet actions</text>
+  <rect x="48" y="398" width="248" height="100" rx="12" fill="#ffffff" stroke="#abc6e8" stroke-width="1.5"/>
+  <text x="63" y="429" font-family="system-ui, -apple-system, sans-serif" font-size="18" font-weight="700" text-anchor="start" fill="#214f82">MetaMask</text>
+  <text x="63" y="456" font-family="system-ui, -apple-system, sans-serif" font-size="13" font-weight="400" text-anchor="start" fill="#435a70">Browser wallet</text>
+  <text x="63" y="475" font-family="system-ui, -apple-system, sans-serif" font-size="13" font-weight="400" text-anchor="start" fill="#435a70">Signs transactions and messages</text>
+  <rect x="376" y="170" width="170" height="106" rx="12" fill="#ffffff" stroke="#a8d1bf" stroke-width="1.5"/>
+  <text x="391" y="201" font-family="system-ui, -apple-system, sans-serif" font-size="18" font-weight="700" text-anchor="start" fill="#22644e">Vite dev proxy</text>
+  <text x="391" y="228" font-family="system-ui, -apple-system, sans-serif" font-size="13" font-weight="400" text-anchor="start" fill="#435a70">localhost:5173</text>
+  <text x="391" y="247" font-family="system-ui, -apple-system, sans-serif" font-size="13" font-weight="400" text-anchor="start" fill="#435a70">Forwards /api to Express</text>
+  <rect x="584" y="170" width="214" height="106" rx="12" fill="#ffffff" stroke="#a8d1bf" stroke-width="1.5"/>
+  <text x="599" y="201" font-family="system-ui, -apple-system, sans-serif" font-size="18" font-weight="700" text-anchor="start" fill="#22644e">Express API</text>
+  <text x="599" y="228" font-family="system-ui, -apple-system, sans-serif" font-size="13" font-weight="400" text-anchor="start" fill="#435a70">127.0.0.1:3001</text>
+  <text x="599" y="247" font-family="system-ui, -apple-system, sans-serif" font-size="13" font-weight="400" text-anchor="start" fill="#435a70">Verifies signer, license and hash</text>
+  <rect x="584" y="398" width="214" height="100" rx="12" fill="#ffffff" stroke="#a8d1bf" stroke-width="1.5"/>
+  <text x="599" y="429" font-family="system-ui, -apple-system, sans-serif" font-size="18" font-weight="700" text-anchor="start" fill="#22644e">PostgreSQL</text>
+  <text x="599" y="456" font-family="system-ui, -apple-system, sans-serif" font-size="13" font-weight="400" text-anchor="start" fill="#435a70">Original dataset bytes</text>
+  <text x="599" y="475" font-family="system-ui, -apple-system, sans-serif" font-size="13" font-weight="400" text-anchor="start" fill="#435a70">Docker Compose</text>
+  <rect x="376" y="548" width="170" height="82" rx="12" fill="#ffffff" stroke="#a8d1bf" stroke-width="1.5"/>
+  <text x="391" y="579" font-family="system-ui, -apple-system, sans-serif" font-size="18" font-weight="700" text-anchor="start" fill="#22644e">Provisioning CLI</text>
+  <text x="391" y="606" font-family="system-ui, -apple-system, sans-serif" font-size="13" font-weight="400" text-anchor="start" fill="#435a70">Verifies the file hash</text>
+  <rect x="900" y="170" width="252" height="106" rx="12" fill="#ffffff" stroke="#dfc18d" stroke-width="1.5"/>
+  <text x="915" y="201" font-family="system-ui, -apple-system, sans-serif" font-size="18" font-weight="700" text-anchor="start" fill="#815815">Public Sepolia RPC</text>
+  <text x="915" y="228" font-family="system-ui, -apple-system, sans-serif" font-size="13" font-weight="400" text-anchor="start" fill="#435a70">Read-only access to the chain</text>
+  <rect x="900" y="398" width="252" height="112" rx="12" fill="#ffffff" stroke="#dfc18d" stroke-width="1.5"/>
+  <text x="915" y="429" font-family="system-ui, -apple-system, sans-serif" font-size="18" font-weight="700" text-anchor="start" fill="#815815">DataLicensing contract</text>
+  <text x="915" y="456" font-family="system-ui, -apple-system, sans-serif" font-size="13" font-weight="400" text-anchor="start" fill="#435a70">Ethereum Sepolia</text>
+  <text x="915" y="475" font-family="system-ui, -apple-system, sans-serif" font-size="13" font-weight="400" text-anchor="start" fill="#435a70">Assets, licenses and events</text>
+  <path d="M172 170 L172 113 L1026 113 L1026 170" fill="none" stroke="#976719" stroke-width="2.1" stroke-linejoin="round" marker-end="url(#chain-arrow)"/>
+  <path d="M296 216 L376 216" fill="none" stroke="#526e85" stroke-width="2.1" stroke-linejoin="round" marker-end="url(#local-arrow)"/>
+  <path d="M546 216 L584 216" fill="none" stroke="#526e85" stroke-width="2.1" stroke-linejoin="round" marker-end="url(#local-arrow)"/>
+  <path d="M798 219 L900 219" fill="none" stroke="#976719" stroke-width="2.1" stroke-linejoin="round" marker-end="url(#chain-arrow)"/>
+  <path d="M172 276 L172 398" fill="none" stroke="#526e85" stroke-width="2.1" stroke-linejoin="round" marker-end="url(#local-arrow)" marker-start="url(#local-arrow)"/>
+  <path d="M691 276 L691 398" fill="none" stroke="#526e85" stroke-width="2.1" stroke-linejoin="round" marker-end="url(#local-arrow)"/>
+  <path d="M1026 276 L1026 398" fill="none" stroke="#976719" stroke-width="2.1" stroke-linejoin="round" marker-end="url(#chain-arrow)"/>
+  <path d="M546 572 L672 572 L672 498" fill="none" stroke="#526e85" stroke-width="2.1" stroke-linejoin="round" marker-end="url(#local-arrow)"/>
+  <path d="M546 610 L849 610 L849 256 L900 256" fill="none" stroke="#976719" stroke-width="2.1" stroke-linejoin="round" marker-end="url(#chain-arrow)"/>
+  <path d="M172 498 L172 703 L1026 703 L1026 510" fill="none" stroke="#976719" stroke-width="2.1" stroke-linejoin="round" marker-end="url(#chain-arrow)"/>
+  <rect x="474.0" y="89" width="250" height="19" rx="5" fill="#ffffff" stroke="none" stroke-width="1.5"/>
+  <text x="599" y="103" font-family="system-ui, -apple-system, sans-serif" font-size="13" font-weight="650" text-anchor="middle" fill="#976719">Read contract state and event logs</text>
+  <rect x="316.0" y="191" width="40" height="19" rx="5" fill="#ffffff" stroke="none" stroke-width="1.5"/>
+  <text x="336" y="205" font-family="system-ui, -apple-system, sans-serif" font-size="13" font-weight="650" text-anchor="middle" fill="#526e85">/api</text>
+  <rect x="808.0" y="193" width="82" height="19" rx="5" fill="#ffffff" stroke="none" stroke-width="1.5"/>
+  <text x="849" y="207" font-family="system-ui, -apple-system, sans-serif" font-size="13" font-weight="650" text-anchor="middle" fill="#976719">Read state</text>
+  <rect x="174.5" y="319" width="145" height="19" rx="5" fill="#ffffff" stroke="none" stroke-width="1.5"/>
+  <text x="247" y="333" font-family="system-ui, -apple-system, sans-serif" font-size="13" font-weight="650" text-anchor="middle" fill="#526e85">Account and signing</text>
+  <rect x="701.0" y="319" width="82" height="19" rx="5" fill="#ffffff" stroke="none" stroke-width="1.5"/>
+  <text x="742" y="333" font-family="system-ui, -apple-system, sans-serif" font-size="13" font-weight="650" text-anchor="middle" fill="#526e85">Read bytes</text>
+  <rect x="1033.0" y="319" width="82" height="19" rx="5" fill="#ffffff" stroke="none" stroke-width="1.5"/>
+  <text x="1074" y="333" font-family="system-ui, -apple-system, sans-serif" font-size="13" font-weight="650" text-anchor="middle" fill="#976719">Read calls</text>
+  <rect x="564.5" y="546" width="89" height="19" rx="5" fill="#ffffff" stroke="none" stroke-width="1.5"/>
+  <text x="609" y="560" font-family="system-ui, -apple-system, sans-serif" font-size="13" font-weight="650" text-anchor="middle" fill="#526e85">Store bytes</text>
+  <rect x="611.0" y="584" width="194" height="19" rx="5" fill="#ffffff" stroke="none" stroke-width="1.5"/>
+  <text x="708" y="598" font-family="system-ui, -apple-system, sans-serif" font-size="13" font-weight="650" text-anchor="middle" fill="#976719">Read registered asset hash</text>
+  <rect x="502.0" y="677" width="194" height="19" rx="5" fill="#ffffff" stroke="none" stroke-width="1.5"/>
+  <text x="599" y="691" font-family="system-ui, -apple-system, sans-serif" font-size="13" font-weight="650" text-anchor="middle" fill="#976719">Submit signed transactions</text>
+</svg>

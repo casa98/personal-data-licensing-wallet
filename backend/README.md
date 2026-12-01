@@ -1,6 +1,6 @@
 # Personal Data Licensing Wallet backend
 
-The backend runs an Express server on the development machine and PostgreSQL in Docker Compose. `GET /health` runs `SELECT 1` through the PostgreSQL connection pool. Local commands initialize dataset storage and verify files against hashes registered on Sepolia. The download endpoint checks wallet identity, license validity, and dataset integrity before returning the stored bytes.
+Express runs on the development machine, and Docker Compose runs PostgreSQL. Express handles wallet challenges and serves authorized dataset downloads. The frontend reads assets, licenses, and audit events directly from Sepolia and submits contract writes through MetaMask. A local command provisions files in PostgreSQL. [System architecture](../README.md#how-the-parts-fit-together)
 
 ## Local setup
 
@@ -8,10 +8,10 @@ Use Node.js 24.x with npm and a running Docker daemon with Compose. From the rep
 
 ```sh
 cd backend
-cp .env.example .env
+[ -f .env ] || cp .env.example .env
 ```
 
-Set a local password in `.env` before starting PostgreSQL. Use single quotes around a password containing `$` so Compose reads it literally. Run the remaining commands from `backend/`.
+For a fresh database, replace the password placeholder in `.env` before starting PostgreSQL. Use single quotes around a password containing `$` so Compose reads it literally. If you have an existing database volume, keep the credentials that were used to initialize it. Run the remaining commands from `backend/`.
 
 | Variable | Purpose |
 | --- | --- |
@@ -21,22 +21,23 @@ Set a local password in `.env` before starting PostgreSQL. Use single quotes aro
 | `POSTGRES_PORT` | Published PostgreSQL port on `127.0.0.1`, defaults to `5432` |
 | `PORT` | Backend HTTP port on `127.0.0.1`, defaults to `3001` |
 
-PostgreSQL creates the database and user and sets the password when it first initializes the named volume. Editing the initialization values in `.env` later does not update an existing database or role. Keep the values in sync with the database if you change them using PostgreSQL. Use `POSTGRES_PORT` to choose a different host port if `5432` is already in use.
+PostgreSQL creates the database and user when it initializes the named volume. Update existing roles in PostgreSQL before changing the corresponding credentials in `.env`. Use `POSTGRES_PORT` if `5432` is already in use. Keep Express on port `3001` for the default Vite proxy.
 
 ```sh
 docker compose up -d --wait db
 npm ci
+npm run db:init
 npm run dev
 ```
 
-`npm run dev` uses Node's native TypeScript execution and watch mode. For a compiled run, stop the development server with Ctrl+C, then use:
+`db:init` creates the `datasets` table if needed. Next, [load the demo file for Asset #3](#load-the-existing-demo-file-for-asset-3). For a compiled run, stop the development server with Ctrl+C, then use:
 
 ```sh
 npm run build
 npm run start
 ```
 
-Both commands load `.env` when it exists. Environment variables already set in the shell take precedence.
+`npm run dev` and `npm run start` load `.env` when it exists. Environment variables already set in the shell take precedence. `npm run build` only compiles TypeScript.
 
 ## Verify health and recovery
 
@@ -56,32 +57,26 @@ Run `npm test` for the health, dataset storage, authentication, and download tes
 
 Stop the backend with Ctrl+C and run `docker compose stop db` to stop PostgreSQL and preserve its named volume.
 
-## Register and store the synthetic dataset
+## Load the existing demo file for Asset #3
 
-Run these commands from `backend/` with your local `.env` configured.
+After setup, open another terminal in `backend/` and load the repository's synthetic fitness fixture into the local database. Asset #3 is already registered on Sepolia, so this step uses a public chain read and a local database insert.
 
 ```sh
-docker compose up -d --wait db
-npm ci
-npm run db:init
 npm run --silent dataset:hash -- datasets/synthetic-fitness.json
+npm run dataset:store -- 3 datasets/synthetic-fitness.json
 ```
 
-`db:init` creates the `datasets` table if it is missing and can be rerun on an initialized volume. The fixture at `datasets/synthetic-fitness.json` contains fictional dates and daily fitness metrics. Real private datasets belong outside the source repository.
+The [synthetic fixture](datasets/synthetic-fitness.json) is **475 bytes** and contains fictional fitness metrics. Its registered SHA-256 is `0x000430f82873eb6cc02e341349c5be5a5102c40039683afe8196432cef69cb35`. If Asset #3 already has a row, the command reports a duplicate and preserves the existing bytes. Use the query below to verify that row.
 
-1. Copy the `0x`-prefixed SHA-256 digest printed by the hash command.
-2. In the frontend, connect your MetaMask account on Sepolia. In **Register Data Asset**, enter `Synthetic daily fitness` as the category and paste the digest into **Data hash**. Submit the transaction and wait for confirmation.
-3. Follow the transaction link and read `id` from the `DataAssetRegistered` event. Use that new ID and leave the existing placeholder assets #1 and #2 untouched.
-4. Run the following commands in the backend terminal. Paste the confirmed decimal ID when `read` waits for input, then store the same file you hashed.
+Provisioning the file prepares the local data service. To download it, connect the recipient of a currently valid license for Asset #3. The previously demonstrated License #3 was revoked. Assets #1 and #2 have placeholder hashes and no provisioned files in the demo. A valid license for either asset can pass the authorization check and still receive `404 dataset_not_found`.
 
-```sh
-read -r ASSET_ID
-npm run dataset:store -- "$ASSET_ID" datasets/synthetic-fitness.json
-```
+![Dataset provisioning from a local file and its registered Sepolia hash to a PostgreSQL row](../docs/diagrams/dataset-provisioning.svg)
 
-The local storage command reads the asset from the public Sepolia RPC and inserts the file only if the returned ID and registered hash match. It reports any failure with a nonzero exit status. A second insert for the same asset leaves the existing row intact.
+[Editable draw.io diagram](../docs/diagrams/dataset-provisioning.drawio)
 
-Use the following query to check the filename, size, and digest for each stored dataset.
+The CLI checks the returned asset ID and hash before storing the file. The asset ID links the local row to the public registration. Keeping provisioning separate lets a grader rebuild the local database without registering the same asset again.
+
+Check the filename, size, and digest for the stored datasets:
 
 ```sh
 docker compose exec -T db sh -c 'psql -X -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' <<'SQL'
@@ -92,9 +87,29 @@ ORDER BY asset_id;
 SQL
 ```
 
-Find the row for your confirmed ID and compare its digest with the file digest and the on-chain hash. `BYTEA` preserves the original bytes, including whitespace and line endings. `NUMERIC(78,0)` stores the entire positive `uint256` range exactly. The command validates the ID as `bigint` and sends it to PostgreSQL as a decimal string.
+PostgreSQL stores the file in `BYTEA`, preserving whitespace and line endings. Compare the row's digest with the file digest and the on-chain hash.
 
-A matching digest verifies that the bytes match the registered hash. Dataset ownership and the authenticity of its contents require separate evidence.
+## Register and provision a new asset
+
+Use this workflow for a new synthetic file. Registration is a Sepolia transaction and requires MetaMask and Sepolia ETH.
+
+1. Run `npm run --silent dataset:hash -- /path/to/synthetic-file.json` and copy the `0x`-prefixed digest.
+2. In **Data Assets**, open **Register Data Asset**, enter a category and the digest, then submit and confirm in MetaMask.
+3. Open the confirmed transaction on Etherscan. Read the asset ID from `DataAssetRegistered`.
+4. In `backend/`, run the commands below. Enter the confirmed decimal asset ID when prompted and use the exact file you hashed.
+
+```sh
+read -r ASSET_ID
+npm run dataset:store -- "$ASSET_ID" /path/to/synthetic-file.json
+```
+
+## How a download works
+
+![Authorized download sequence through the browser, MetaMask, Express, Sepolia, and PostgreSQL](../docs/diagrams/dataset-access-sequence.svg)
+
+[Editable draw.io diagram](../docs/diagrams/dataset-access-sequence.drawio)
+
+The signature proves who controls the wallet. The contract check answers a separate question about what that wallet may download at that moment. Express checks both independently of the browser so a stale badge or a direct API request cannot grant access. It then verifies the file against the registered hash before serving it. The comparison establishes that the bytes match the registration. The authenticity of the contents and ownership of the underlying data require separate evidence.
 
 ## Request a wallet authentication challenge
 
@@ -143,7 +158,7 @@ Request a challenge for the license and sign the exact `message` returned. Send 
 }
 ```
 
-The backend recovers the wallet address from the signature and reads the license on Sepolia to obtain its asset ID. It calls `isLicenseValid` once with the recovered signer. On approval it reads the registered asset, fetches the stored `BYTEA` from PostgreSQL, and compares the SHA-256 of those exact bytes with the on-chain hash. Each attempt uses fresh reads at `latest`. A challenge remains consumed after a downstream failure, so request and sign a fresh one to retry.
+The backend recovers the wallet address from the signature and reads the license on Sepolia to obtain its asset ID. It calls `isLicenseValid` once with the recovered signer. If the license validity check succeeds, the backend reads the registered asset, fetches the stored `BYTEA` from PostgreSQL, and compares the SHA-256 of those exact bytes with the on-chain hash. Each attempt uses fresh reads at `latest`. A challenge remains consumed after a downstream failure, so request and sign a fresh one to retry.
 
 HTTP `200 OK` returns the original binary bytes with `Content-Type: application/octet-stream`, `Content-Disposition: attachment` with a sanitized filename, and `X-Content-Type-Options: nosniff`. All download responses include `Cache-Control: no-store`. Errors return only a JSON `error` code.
 

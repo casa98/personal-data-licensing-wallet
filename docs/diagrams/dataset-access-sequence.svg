@@ -1,0 +1,89 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1196" viewBox="0 0 1200 1196" role="img" aria-labelledby="title description">
+  <title id="title">Dataset access sequence</title>
+  <desc id="description">The browser requests a challenge and MetaMask signs it locally. Express recovers the signer, checks the license for that signer on Sepolia, and verifies the SHA-256 of PostgreSQL bytes before returning the original file.</desc>
+  <defs>
+    <marker id="arrow-blue" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M1 1l6 3-6 3z" fill="#214f82"/></marker>
+    <marker id="arrow-green" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M1 1l6 3-6 3z" fill="#22644e"/></marker>
+    <marker id="arrow-amber" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M1 1l6 3-6 3z" fill="#815815"/></marker>
+    <marker id="arrow-red" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M1 1l6 3-6 3z" fill="#943e37"/></marker>
+    <marker id="arrow-gray" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M1 1l6 3-6 3z" fill="#435a70"/></marker>
+  </defs>
+  <rect width="1200" height="1196" rx="16" fill="#ffffff"/>
+  <rect x="18" y="140.3" width="1164" height="380.65" rx="12" fill="#eff6ff" stroke="#abc6e8" stroke-width="1.5"/>
+  <rect x="18" y="532.45" width="1164" height="254.15" rx="12" fill="#fff7e8" stroke="#dfc18d" stroke-width="1.5"/>
+  <rect x="18" y="798.1" width="1164" height="368" rx="12" fill="#edf8f3" stroke="#a8d1bf" stroke-width="1.5"/>
+  <path d="M270 116.15 L270 1145.4" fill="none" stroke="#435a70" stroke-width="1" stroke-dasharray="6 5"/>
+  <rect x="202.0" y="41.4" width="136" height="59.8" rx="10" fill="#eff6ff" stroke="#abc6e8" stroke-width="1.5"/>
+  <text x="270" y="78.2" font-family="system-ui, -apple-system, sans-serif" font-size="18" font-weight="700" text-anchor="middle" fill="#214f82">Browser app</text>
+  <path d="M495 116.15 L495 1145.4" fill="none" stroke="#435a70" stroke-width="1" stroke-dasharray="6 5"/>
+  <rect x="427.0" y="41.4" width="136" height="59.8" rx="10" fill="#eff6ff" stroke="#abc6e8" stroke-width="1.5"/>
+  <text x="495" y="78.2" font-family="system-ui, -apple-system, sans-serif" font-size="18" font-weight="700" text-anchor="middle" fill="#214f82">MetaMask</text>
+  <path d="M716 116.15 L716 1145.4" fill="none" stroke="#435a70" stroke-width="1" stroke-dasharray="6 5"/>
+  <rect x="648.0" y="41.4" width="136" height="59.8" rx="10" fill="#edf8f3" stroke="#a8d1bf" stroke-width="1.5"/>
+  <text x="716" y="78.2" font-family="system-ui, -apple-system, sans-serif" font-size="18" font-weight="700" text-anchor="middle" fill="#22644e">Express</text>
+  <path d="M935 116.15 L935 1145.4" fill="none" stroke="#435a70" stroke-width="1" stroke-dasharray="6 5"/>
+  <rect x="860.0" y="41.4" width="150" height="59.8" rx="10" fill="#fff7e8" stroke="#dfc18d" stroke-width="1.5"/>
+  <text x="935" y="78.2" font-family="system-ui, -apple-system, sans-serif" font-size="18" font-weight="700" text-anchor="middle" fill="#815815">Sepolia contract</text>
+  <path d="M1100 116.15 L1100 1145.4" fill="none" stroke="#435a70" stroke-width="1" stroke-dasharray="6 5"/>
+  <rect x="1032.0" y="41.4" width="136" height="59.8" rx="10" fill="#edf8f3" stroke="#a8d1bf" stroke-width="1.5"/>
+  <text x="1100" y="78.2" font-family="system-ui, -apple-system, sans-serif" font-size="18" font-weight="700" text-anchor="middle" fill="#22644e">PostgreSQL</text>
+  <text x="40" y="185.15" font-family="system-ui, -apple-system, sans-serif" font-size="22" font-weight="650" text-anchor="start" fill="#214f82">1</text>
+  <text x="40" y="220.8" font-family="system-ui, -apple-system, sans-serif" font-size="17" font-weight="650" text-anchor="start" fill="#214f82">Authenticate</text>
+  <text x="40" y="247.25" font-family="system-ui, -apple-system, sans-serif" font-size="17" font-weight="650" text-anchor="start" fill="#214f82">the wallet</text>
+  <text x="40" y="577.3" font-family="system-ui, -apple-system, sans-serif" font-size="22" font-weight="650" text-anchor="start" fill="#815815">2</text>
+  <text x="40" y="612.95" font-family="system-ui, -apple-system, sans-serif" font-size="17" font-weight="650" text-anchor="start" fill="#815815">Check the</text>
+  <text x="40" y="639.4" font-family="system-ui, -apple-system, sans-serif" font-size="17" font-weight="650" text-anchor="start" fill="#815815">license</text>
+  <text x="40" y="842.95" font-family="system-ui, -apple-system, sans-serif" font-size="22" font-weight="650" text-anchor="start" fill="#22644e">3</text>
+  <text x="40" y="878.6" font-family="system-ui, -apple-system, sans-serif" font-size="17" font-weight="650" text-anchor="start" fill="#22644e">Verify and</text>
+  <text x="40" y="905.05" font-family="system-ui, -apple-system, sans-serif" font-size="17" font-weight="650" text-anchor="start" fill="#22644e">deliver the file</text>
+  <rect x="354.5" y="111.55" width="395" height="25.3" rx="4" fill="#ffffff" stroke="none" stroke-width="1.5"/>
+  <text x="552" y="128.8" font-family="system-ui, -apple-system, sans-serif" font-size="15" font-weight="650" text-anchor="middle" fill="#435a70">Browser API calls go through the Vite dev proxy</text>
+  <path d="M270 190.9 L716 190.9" fill="none" stroke="#435a70" stroke-width="2" marker-end="url(#arrow-gray)"/>
+  <rect x="324.0" y="163.3" width="338" height="25.3" rx="4" fill="#ffffff" stroke="none" stroke-width="1.5"/>
+  <text x="493.0" y="180.55" font-family="system-ui, -apple-system, sans-serif" font-size="15" font-weight="650" text-anchor="middle" fill="#435a70">Request challenge for license and wallet</text>
+  <path d="M716 238.05 L270 238.05" fill="none" stroke="#435a70" stroke-width="2" stroke-dasharray="6 5" marker-end="url(#arrow-gray)"/>
+  <rect x="324.0" y="210.45" width="338" height="25.3" rx="4" fill="#ffffff" stroke="none" stroke-width="1.5"/>
+  <text x="493.0" y="227.7" font-family="system-ui, -apple-system, sans-serif" font-size="15" font-weight="650" text-anchor="middle" fill="#435a70">Return short-lived, single-use challenge</text>
+  <path d="M270 285.2 L495 285.2" fill="none" stroke="#214f82" stroke-width="2" marker-end="url(#arrow-blue)"/>
+  <rect x="294.5" y="257.6" width="176" height="25.3" rx="4" fill="#ffffff" stroke="none" stroke-width="1.5"/>
+  <text x="382.5" y="274.85" font-family="system-ui, -apple-system, sans-serif" font-size="15" font-weight="650" text-anchor="middle" fill="#214f82">Sign message locally</text>
+  <path d="M495 332.35 L270 332.35" fill="none" stroke="#214f82" stroke-width="2" stroke-dasharray="6 5" marker-end="url(#arrow-blue)"/>
+  <rect x="310.5" y="304.75" width="144" height="25.3" rx="4" fill="#ffffff" stroke="none" stroke-width="1.5"/>
+  <text x="382.5" y="322" font-family="system-ui, -apple-system, sans-serif" font-size="15" font-weight="650" text-anchor="middle" fill="#214f82">Return signature</text>
+  <path d="M270 379.5 L716 379.5" fill="none" stroke="#435a70" stroke-width="2" marker-end="url(#arrow-gray)"/>
+  <rect x="360.5" y="351.9" width="265" height="25.3" rx="4" fill="#ffffff" stroke="none" stroke-width="1.5"/>
+  <text x="493.0" y="369.15" font-family="system-ui, -apple-system, sans-serif" font-size="15" font-weight="650" text-anchor="middle" fill="#435a70">Send challenge ID and signature</text>
+  <rect x="728" y="402.5" width="298" height="25.3" rx="4" fill="#ffffff" stroke="none" stroke-width="1.5"/>
+  <text x="728" y="419.75" font-family="system-ui, -apple-system, sans-serif" font-size="15" font-weight="650" text-anchor="start" fill="#214f82">Verify challenge and recover signer</text>
+  <path d="M716 484.15 L270 484.15" fill="none" stroke="#943e37" stroke-width="2" stroke-dasharray="6 5" marker-end="url(#arrow-red)"/>
+  <rect x="360.5" y="456.55" width="265" height="25.3" rx="4" fill="#ffffff" stroke="none" stroke-width="1.5"/>
+  <text x="493.0" y="473.8" font-family="system-ui, -apple-system, sans-serif" font-size="15" font-weight="650" text-anchor="middle" fill="#943e37">If proof fails: reject and stop</text>
+  <path d="M716 584.2 L935 584.2" fill="none" stroke="#815815" stroke-width="2" marker-end="url(#arrow-amber)"/>
+  <rect x="689.0" y="556.6" width="273" height="25.3" rx="4" fill="#ffffff" stroke="none" stroke-width="1.5"/>
+  <text x="825.5" y="573.85" font-family="system-ui, -apple-system, sans-serif" font-size="15" font-weight="650" text-anchor="middle" fill="#815815">Read license and linked asset ID</text>
+  <path d="M716 637.1 L935 637.1" fill="none" stroke="#815815" stroke-width="2" marker-end="url(#arrow-amber)"/>
+  <rect x="676.5" y="609.5" width="298" height="25.3" rx="4" fill="#ffffff" stroke="none" stroke-width="1.5"/>
+  <text x="825.5" y="626.75" font-family="system-ui, -apple-system, sans-serif" font-size="15" font-weight="650" text-anchor="middle" fill="#815815">Check validity for recovered signer</text>
+  <path d="M935 688.85 L716 688.85" fill="none" stroke="#815815" stroke-width="2" stroke-dasharray="6 5" marker-end="url(#arrow-amber)"/>
+  <rect x="757.5" y="661.25" width="136" height="25.3" rx="4" fill="#ffffff" stroke="none" stroke-width="1.5"/>
+  <text x="825.5" y="678.5" font-family="system-ui, -apple-system, sans-serif" font-size="15" font-weight="650" text-anchor="middle" fill="#815815">Return validity</text>
+  <path d="M716 748.65 L270 748.65" fill="none" stroke="#943e37" stroke-width="2" stroke-dasharray="6 5" marker-end="url(#arrow-red)"/>
+  <rect x="340.0" y="721.05" width="306" height="25.3" rx="4" fill="#ffffff" stroke="none" stroke-width="1.5"/>
+  <text x="493.0" y="738.3" font-family="system-ui, -apple-system, sans-serif" font-size="15" font-weight="650" text-anchor="middle" fill="#943e37">If license is invalid: deny and stop</text>
+  <path d="M716 853.3 L935 853.3" fill="none" stroke="#815815" stroke-width="2" marker-end="url(#arrow-amber)"/>
+  <rect x="713.0" y="825.7" width="225" height="25.3" rx="4" fill="#ffffff" stroke="none" stroke-width="1.5"/>
+  <text x="825.5" y="842.95" font-family="system-ui, -apple-system, sans-serif" font-size="15" font-weight="650" text-anchor="middle" fill="#815815">Read registered asset hash</text>
+  <path d="M716 910.8 L1100 910.8" fill="none" stroke="#22644e" stroke-width="2" marker-end="url(#arrow-green)"/>
+  <rect x="779.5" y="883.2" width="257" height="25.3" rx="4" fill="#ffffff" stroke="none" stroke-width="1.5"/>
+  <text x="908.0" y="900.45" font-family="system-ui, -apple-system, sans-serif" font-size="15" font-weight="650" text-anchor="middle" fill="#22644e">Read file by on-chain asset ID</text>
+  <path d="M1100 966 L716 966" fill="none" stroke="#22644e" stroke-width="2" stroke-dasharray="6 5" marker-end="url(#arrow-green)"/>
+  <rect x="771.5" y="938.4" width="273" height="25.3" rx="4" fill="#ffffff" stroke="none" stroke-width="1.5"/>
+  <text x="908.0" y="955.65" font-family="system-ui, -apple-system, sans-serif" font-size="15" font-weight="650" text-anchor="middle" fill="#22644e">Return filename and stored bytes</text>
+  <rect x="728" y="1007.4" width="378" height="25.3" rx="4" fill="#ffffff" stroke="none" stroke-width="1.5"/>
+  <text x="728" y="1024.65" font-family="system-ui, -apple-system, sans-serif" font-size="15" font-weight="650" text-anchor="start" fill="#22644e">Compare SHA-256 of bytes with registered hash</text>
+  <path d="M716 1091.35 L270 1091.35" fill="none" stroke="#22644e" stroke-width="2" stroke-dasharray="6 5" marker-end="url(#arrow-green)"/>
+  <rect x="324.0" y="1063.75" width="338" height="25.3" rx="4" fill="#ffffff" stroke="none" stroke-width="1.5"/>
+  <text x="493.0" y="1081" font-family="system-ui, -apple-system, sans-serif" font-size="15" font-weight="650" text-anchor="middle" fill="#22644e">Return original bytes if all checks pass</text>
+  <rect x="728" y="1110.9" width="362" height="24.15" rx="4" fill="#ffffff" stroke="none" stroke-width="1.5"/>
+  <text x="728" y="1127" font-family="system-ui, -apple-system, sans-serif" font-size="14" font-weight="650" text-anchor="start" fill="#943e37">Missing file or hash mismatch: return an error</text>
+</svg>

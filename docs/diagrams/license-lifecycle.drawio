@@ -1,0 +1,113 @@
+<mxfile host="app.diagrams.net">
+  <diagram id="license-lifecycle" name="License lifecycle">
+    <mxGraphModel grid="1" page="1" pageWidth="920" pageHeight="833.94" background="#ffffff">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="start" value="" style="ellipse;shape=ellipse;fillColor=#214f82;strokeColor=none;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="461" y="24.6" width="18" height="22.14" />
+        </mxCell>
+        <mxCell id="pending" value="&lt;div style=&quot;font-size:22px;font-weight:bold;color:#214f82&quot;&gt;Pending request&lt;/div&gt;&lt;div style=&quot;font-size:16px;color:#435a70;margin-top:5px&quot;&gt;Waiting for owner review&lt;/div&gt;" style="rounded=1;arcSize=14;fillColor=#eff6ff;strokeColor=#abc6e8;align=left;verticalAlign=top;spacingLeft=17;spacingTop=10;whiteSpace=wrap;html=1;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="330" y="104.55" width="280" height="98.4" />
+        </mxCell>
+        <mxCell id="rejected" value="&lt;div style=&quot;font-size:22px;font-weight:bold;color:#435a70&quot;&gt;Rejected request&lt;/div&gt;&lt;div style=&quot;font-size:16px;color:#435a70;margin-top:5px&quot;&gt;No license is granted&lt;/div&gt;" style="rounded=1;arcSize=14;fillColor=#f5f8fa;strokeColor=#c6d1db;align=left;verticalAlign=top;spacingLeft=17;spacingTop=10;whiteSpace=wrap;html=1;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="30" y="282.9" width="252" height="98.4" />
+        </mxCell>
+        <mxCell id="granted" value="&lt;div style=&quot;font-size:22px;font-weight:bold;color:#815815&quot;&gt;Awaiting acceptance&lt;/div&gt;&lt;div style=&quot;font-size:16px;color:#435a70;margin-top:5px&quot;&gt;Approval grants the license&lt;/div&gt;&lt;div style=&quot;font-size:16px;color:#435a70;margin-top:3px&quot;&gt;and starts the expiry clock&lt;/div&gt;" style="rounded=1;arcSize=14;fillColor=#fff7e8;strokeColor=#dfc18d;align=left;verticalAlign=top;spacingLeft=17;spacingTop=10;whiteSpace=wrap;html=1;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="330" y="282.9" width="280" height="118.08" />
+        </mxCell>
+        <mxCell id="active" value="&lt;div style=&quot;font-size:22px;font-weight:bold;color:#22644e&quot;&gt;Active&lt;/div&gt;&lt;div style=&quot;font-size:16px;color:#435a70;margin-top:5px&quot;&gt;Recipient can request access&lt;/div&gt;&lt;div style=&quot;font-size:16px;color:#435a70;margin-top:3px&quot;&gt;with a valid license&lt;/div&gt;" style="rounded=1;arcSize=14;fillColor=#edf8f3;strokeColor=#a8d1bf;align=left;verticalAlign=top;spacingLeft=17;spacingTop=10;whiteSpace=wrap;html=1;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="330" y="473.55" width="280" height="113.16" />
+        </mxCell>
+        <mxCell id="expired" value="&lt;div style=&quot;font-size:22px;font-weight:bold;color:#435a70&quot;&gt;Expired&lt;/div&gt;&lt;div style=&quot;font-size:16px;color:#435a70;margin-top:5px&quot;&gt;Future downloads blocked&lt;/div&gt;" style="rounded=1;arcSize=14;fillColor=#f5f8fa;strokeColor=#c6d1db;align=left;verticalAlign=top;spacingLeft=17;spacingTop=10;whiteSpace=wrap;html=1;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="650" y="590.4" width="240" height="104.55" />
+        </mxCell>
+        <mxCell id="revoked" value="&lt;div style=&quot;font-size:22px;font-weight:bold;color:#943e37&quot;&gt;Revoked&lt;/div&gt;&lt;div style=&quot;font-size:16px;color:#435a70;margin-top:5px&quot;&gt;Future downloads blocked&lt;/div&gt;" style="rounded=1;arcSize=14;fillColor=#fff1f0;strokeColor=#e6b3ae;align=left;verticalAlign=top;spacingLeft=17;spacingTop=10;whiteSpace=wrap;html=1;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="330" y="701.1" width="280" height="105.78" />
+        </mxCell>
+        <mxCell id="item-1" style="edgeStyle=segmentEdgeStyle;rounded=0;strokeColor=#214f82;strokeWidth=2;endArrow=block;endFill=1;dashed=0;exitX=0.5;exitY=1.0;exitPerimeter=0;entryX=0.5;entryY=0.0;entryPerimeter=0;" edge="1" parent="1" source="start" target="pending">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="item-2" style="edgeStyle=segmentEdgeStyle;rounded=0;strokeColor=#22644e;strokeWidth=2;endArrow=block;endFill=1;dashed=0;exitX=0.5;exitY=1.0;exitPerimeter=0;entryX=0.5;entryY=0.0;entryPerimeter=0;" edge="1" parent="1" source="pending" target="granted">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="item-3" style="edgeStyle=segmentEdgeStyle;rounded=0;strokeColor=#435a70;strokeWidth=2;endArrow=block;endFill=1;dashed=0;exitX=0.225;exitY=1.0;exitPerimeter=0;entryX=0.5;entryY=0.0;entryPerimeter=0;" edge="1" parent="1" source="pending" target="rejected">
+          <mxGeometry as="geometry" relative="1">
+            <Array as="points">
+              <mxPoint x="393" y="244.77" />
+              <mxPoint x="156" y="244.77" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="item-4" style="edgeStyle=segmentEdgeStyle;rounded=0;strokeColor=#22644e;strokeWidth=2;endArrow=block;endFill=1;dashed=0;exitX=0.5;exitY=1.0;exitPerimeter=0;entryX=0.5;entryY=0.0;entryPerimeter=0;" edge="1" parent="1" source="granted" target="active">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="item-5" style="edgeStyle=segmentEdgeStyle;rounded=0;strokeColor=#435a70;strokeWidth=2;endArrow=block;endFill=1;dashed=0;exitX=1.0;exitY=0.34375;exitPerimeter=0;entryX=0.5041666666666667;entryY=0.0;entryPerimeter=0;" edge="1" parent="1" source="granted" target="expired">
+          <mxGeometry as="geometry" relative="1">
+            <Array as="points">
+              <mxPoint x="771" y="323.49" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="item-6" style="edgeStyle=segmentEdgeStyle;rounded=0;strokeColor=#435a70;strokeWidth=2;endArrow=block;endFill=1;dashed=0;exitX=1.0;exitY=0.5217391304347826;exitPerimeter=0;entryX=0.2125;entryY=0.0;entryPerimeter=0;" edge="1" parent="1" source="active" target="expired">
+          <mxGeometry as="geometry" relative="1">
+            <Array as="points">
+              <mxPoint x="701" y="532.59" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="item-7" style="edgeStyle=segmentEdgeStyle;rounded=0;strokeColor=#943e37;strokeWidth=2;endArrow=block;endFill=1;dashed=0;exitX=0.0;exitY=0.6666666666666666;exitPerimeter=0;entryX=0.0;entryY=0.5;entryPerimeter=0;" edge="1" parent="1" source="granted" target="revoked">
+          <mxGeometry as="geometry" relative="1">
+            <Array as="points">
+              <mxPoint x="302" y="361.62" />
+              <mxPoint x="302" y="753.99" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="item-8" style="edgeStyle=segmentEdgeStyle;rounded=0;strokeColor=#943e37;strokeWidth=2;endArrow=block;endFill=1;dashed=0;exitX=0.5;exitY=1.0;exitPerimeter=0;entryX=0.5;entryY=0.0;entryPerimeter=0;" edge="1" parent="1" source="active" target="revoked">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="item-9" style="edgeStyle=segmentEdgeStyle;rounded=0;strokeColor=#943e37;strokeWidth=2;endArrow=block;endFill=1;dashed=0;exitX=0.5041666666666667;exitY=1.0;exitPerimeter=0;entryX=1.0;entryY=0.5;entryPerimeter=0;" edge="1" parent="1" source="expired" target="revoked">
+          <mxGeometry as="geometry" relative="1">
+            <Array as="points">
+              <mxPoint x="771" y="753.99" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="item-10" value="Recipient submits a request" style="text;html=1;align=left;verticalAlign=middle;fillColor=none;strokeColor=none;fontSize=15;fontStyle=1;fontColor=#214f82;spacing=0;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="485" y="56.58" width="233" height="27.06" />
+        </mxCell>
+        <mxCell id="item-11" value="Owner approves" style="text;html=1;align=left;verticalAlign=middle;fillColor=none;strokeColor=none;fontSize=15;fontStyle=1;fontColor=#22644e;spacing=0;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="486" y="231.24" width="127" height="27.06" />
+        </mxCell>
+        <mxCell id="item-12" value="Owner rejects" style="text;html=1;align=center;verticalAlign=middle;fillColor=#ffffff;strokeColor=none;fontSize=15;fontStyle=1;fontColor=#435a70;spacing=0;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="189.5" y="214.02" width="119" height="27.06" />
+        </mxCell>
+        <mxCell id="item-13" value="Recipient accepts" style="text;html=1;align=left;verticalAlign=middle;fillColor=none;strokeColor=none;fontSize=15;fontStyle=1;fontColor=#22644e;spacing=0;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="486" y="412.05" width="152" height="27.06" />
+        </mxCell>
+        <mxCell id="item-14" value="before expiry" style="text;html=1;align=left;verticalAlign=middle;fillColor=none;strokeColor=none;fontSize=15;fontStyle=1;fontColor=#22644e;spacing=0;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="486" y="434.19" width="119" height="27.06" />
+        </mxCell>
+        <mxCell id="item-15" value="Expiry reached" style="text;html=1;align=left;verticalAlign=middle;fillColor=none;strokeColor=none;fontSize=15;fontStyle=1;fontColor=#435a70;spacing=0;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="783" y="413.28" width="127" height="27.06" />
+        </mxCell>
+        <mxCell id="item-16" value="Expiry reached" style="text;html=1;align=center;verticalAlign=middle;fillColor=#ffffff;strokeColor=none;fontSize=15;fontStyle=1;fontColor=#435a70;spacing=0;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="616.5" y="498.15" width="127" height="27.06" />
+        </mxCell>
+        <mxCell id="item-17" value="Owner revokes" style="text;html=1;align=center;verticalAlign=middle;fillColor=none;strokeColor=none;fontSize=15;fontStyle=1;fontColor=#943e37;spacing=0;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="160.5" y="505.53" width="119" height="27.06" />
+        </mxCell>
+        <mxCell id="item-18" value="before acceptance" style="text;html=1;align=center;verticalAlign=middle;fillColor=none;strokeColor=none;fontSize=15;fontStyle=1;fontColor=#943e37;spacing=0;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="144.0" y="530.13" width="152" height="27.06" />
+        </mxCell>
+        <mxCell id="item-19" value="Owner revokes" style="text;html=1;align=left;verticalAlign=middle;fillColor=none;strokeColor=none;fontSize=15;fontStyle=1;fontColor=#943e37;spacing=0;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="486" y="627.3" width="119" height="27.06" />
+        </mxCell>
+        <mxCell id="item-20" value="Owner revokes" style="text;html=1;align=center;verticalAlign=middle;fillColor=#ffffff;strokeColor=none;fontSize=15;fontStyle=1;fontColor=#943e37;spacing=0;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="648.5" y="719.55" width="119" height="27.06" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

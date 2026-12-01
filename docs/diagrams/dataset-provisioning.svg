@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="920" height="540" viewBox="0 0 920 540" role="img" aria-labelledby="title description">
+  <title id="title">Dataset provisioning</title>
+  <desc id="description">The CLI compares the SHA-256 of a local file with the hash for its registered Sepolia asset ID. A match allows the original bytes and filename to be stored by asset ID. A mismatch prevents insertion.</desc>
+  <defs>
+    <marker id="arrow-blue" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M1 1l6 3-6 3z" fill="#214f82"/></marker>
+    <marker id="arrow-green" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M1 1l6 3-6 3z" fill="#22644e"/></marker>
+    <marker id="arrow-amber" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M1 1l6 3-6 3z" fill="#815815"/></marker>
+    <marker id="arrow-red" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M1 1l6 3-6 3z" fill="#943e37"/></marker>
+    <marker id="arrow-gray" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M1 1l6 3-6 3z" fill="#435a70"/></marker>
+  </defs>
+  <rect width="920" height="540" rx="16" fill="#ffffff"/>
+  <rect x="65" y="36" width="320" height="86" rx="12" fill="#eff6ff" stroke="#abc6e8" stroke-width="1.5"/>
+  <text x="82" y="68" font-family="system-ui, -apple-system, sans-serif" font-size="22" font-weight="700" text-anchor="start" fill="#214f82">Local file</text>
+  <text x="82" y="94" font-family="system-ui, -apple-system, sans-serif" font-size="16" font-weight="400" text-anchor="start" fill="#435a70">Exact dataset bytes</text>
+  <rect x="535" y="36" width="320" height="86" rx="12" fill="#fff7e8" stroke="#dfc18d" stroke-width="1.5"/>
+  <text x="552" y="68" font-family="system-ui, -apple-system, sans-serif" font-size="22" font-weight="700" text-anchor="start" fill="#815815">Registered Sepolia asset</text>
+  <text x="552" y="94" font-family="system-ui, -apple-system, sans-serif" font-size="16" font-weight="400" text-anchor="start" fill="#435a70">Asset ID and expected SHA-256</text>
+  <rect x="295" y="211" width="330" height="106" rx="12" fill="#edf8f3" stroke="#a8d1bf" stroke-width="1.5"/>
+  <text x="312" y="243" font-family="system-ui, -apple-system, sans-serif" font-size="22" font-weight="700" text-anchor="start" fill="#22644e">Provisioning CLI</text>
+  <text x="312" y="269" font-family="system-ui, -apple-system, sans-serif" font-size="16" font-weight="400" text-anchor="start" fill="#435a70">Hash the local file</text>
+  <text x="312" y="290" font-family="system-ui, -apple-system, sans-serif" font-size="16" font-weight="400" text-anchor="start" fill="#435a70">Compare with the on-chain hash</text>
+  <rect x="65" y="410" width="320" height="103" rx="12" fill="#edf8f3" stroke="#a8d1bf" stroke-width="1.5"/>
+  <text x="82" y="442" font-family="system-ui, -apple-system, sans-serif" font-size="22" font-weight="700" text-anchor="start" fill="#22644e">PostgreSQL row</text>
+  <text x="82" y="468" font-family="system-ui, -apple-system, sans-serif" font-size="16" font-weight="400" text-anchor="start" fill="#435a70">Asset ID, filename and</text>
+  <text x="82" y="489" font-family="system-ui, -apple-system, sans-serif" font-size="16" font-weight="400" text-anchor="start" fill="#435a70">original file bytes</text>
+  <rect x="535" y="410" width="320" height="103" rx="12" fill="#fff1f0" stroke="#e6b3ae" stroke-width="1.5"/>
+  <text x="552" y="442" font-family="system-ui, -apple-system, sans-serif" font-size="22" font-weight="700" text-anchor="start" fill="#943e37">Stop without inserting</text>
+  <text x="552" y="468" font-family="system-ui, -apple-system, sans-serif" font-size="16" font-weight="400" text-anchor="start" fill="#435a70">Keep the local database intact</text>
+  <path d="M225 122 L225 164 L375 164 L375 211" fill="none" stroke="#214f82" stroke-width="2" marker-end="url(#arrow-blue)"/>
+  <path d="M695 122 L695 164 L545 164 L545 211" fill="none" stroke="#815815" stroke-width="2" marker-end="url(#arrow-amber)"/>
+  <path d="M375 317 L375 366 L225 366 L225 410" fill="none" stroke="#22644e" stroke-width="2" marker-end="url(#arrow-green)"/>
+  <path d="M545 317 L545 366 L695 366 L695 410" fill="none" stroke="#943e37" stroke-width="2" marker-end="url(#arrow-red)"/>
+  <text x="300" y="353" font-family="system-ui, -apple-system, sans-serif" font-size="16" font-weight="650" text-anchor="middle" fill="#22644e">Match</text>
+  <text x="620" y="353" font-family="system-ui, -apple-system, sans-serif" font-size="16" font-weight="650" text-anchor="middle" fill="#943e37">Mismatch</text>
+</svg>

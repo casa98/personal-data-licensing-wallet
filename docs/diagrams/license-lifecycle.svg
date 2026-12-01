@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="920" height="833.94" viewBox="0 0 920 833.94" role="img" aria-labelledby="title description">
+  <title id="title">License lifecycle</title>
+  <desc id="description">The recipient submits a request. The owner rejects it or grants a license and starts expiry. The recipient can accept before expiry. Expiry and revocation block future downloads.</desc>
+  <defs>
+    <marker id="arrow-blue" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M1 1l6 3-6 3z" fill="#214f82"/></marker>
+    <marker id="arrow-green" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M1 1l6 3-6 3z" fill="#22644e"/></marker>
+    <marker id="arrow-amber" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M1 1l6 3-6 3z" fill="#815815"/></marker>
+    <marker id="arrow-red" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M1 1l6 3-6 3z" fill="#943e37"/></marker>
+    <marker id="arrow-gray" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M1 1l6 3-6 3z" fill="#435a70"/></marker>
+  </defs>
+  <rect width="920" height="833.94" rx="16" fill="#ffffff"/>
+  <circle cx="470" cy="35.67" r="9" fill="#214f82"/>
+  <rect x="330" y="104.55" width="280" height="98.4" rx="12" fill="#eff6ff" stroke="#abc6e8" stroke-width="1.5"/>
+  <text x="347" y="143.91" font-family="system-ui, -apple-system, sans-serif" font-size="22" font-weight="700" text-anchor="start" fill="#214f82">Pending request</text>
+  <text x="347" y="175.89" font-family="system-ui, -apple-system, sans-serif" font-size="16" font-weight="400" text-anchor="start" fill="#435a70">Waiting for owner review</text>
+  <rect x="30" y="282.9" width="252" height="98.4" rx="12" fill="#f5f8fa" stroke="#c6d1db" stroke-width="1.5"/>
+  <text x="47" y="322.26" font-family="system-ui, -apple-system, sans-serif" font-size="22" font-weight="700" text-anchor="start" fill="#435a70">Rejected request</text>
+  <text x="47" y="354.24" font-family="system-ui, -apple-system, sans-serif" font-size="16" font-weight="400" text-anchor="start" fill="#435a70">No license is granted</text>
+  <rect x="330" y="282.9" width="280" height="118.08" rx="12" fill="#fff7e8" stroke="#dfc18d" stroke-width="1.5"/>
+  <text x="347" y="322.26" font-family="system-ui, -apple-system, sans-serif" font-size="22" font-weight="700" text-anchor="start" fill="#815815">Awaiting acceptance</text>
+  <text x="347" y="354.24" font-family="system-ui, -apple-system, sans-serif" font-size="16" font-weight="400" text-anchor="start" fill="#435a70">Approval grants the license</text>
+  <text x="347" y="380.07" font-family="system-ui, -apple-system, sans-serif" font-size="16" font-weight="400" text-anchor="start" fill="#435a70">and starts the expiry clock</text>
+  <rect x="330" y="473.55" width="280" height="113.16" rx="12" fill="#edf8f3" stroke="#a8d1bf" stroke-width="1.5"/>
+  <text x="347" y="512.91" font-family="system-ui, -apple-system, sans-serif" font-size="22" font-weight="700" text-anchor="start" fill="#22644e">Active</text>
+  <text x="347" y="544.89" font-family="system-ui, -apple-system, sans-serif" font-size="16" font-weight="400" text-anchor="start" fill="#435a70">Recipient can request access</text>
+  <text x="347" y="570.72" font-family="system-ui, -apple-system, sans-serif" font-size="16" font-weight="400" text-anchor="start" fill="#435a70">with a valid license</text>
+  <rect x="650" y="590.4" width="240" height="104.55" rx="12" fill="#f5f8fa" stroke="#c6d1db" stroke-width="1.5"/>
+  <text x="667" y="629.76" font-family="system-ui, -apple-system, sans-serif" font-size="22" font-weight="700" text-anchor="start" fill="#435a70">Expired</text>
+  <text x="667" y="661.74" font-family="system-ui, -apple-system, sans-serif" font-size="16" font-weight="400" text-anchor="start" fill="#435a70">Future downloads blocked</text>
+  <rect x="330" y="701.1" width="280" height="105.78" rx="12" fill="#fff1f0" stroke="#e6b3ae" stroke-width="1.5"/>
+  <text x="347" y="740.46" font-family="system-ui, -apple-system, sans-serif" font-size="22" font-weight="700" text-anchor="start" fill="#943e37">Revoked</text>
+  <text x="347" y="772.44" font-family="system-ui, -apple-system, sans-serif" font-size="16" font-weight="400" text-anchor="start" fill="#435a70">Future downloads blocked</text>
+  <path d="M470 46.74 L470 104.55" fill="none" stroke="#214f82" stroke-width="2" marker-end="url(#arrow-blue)"/>
+  <path d="M470 202.95 L470 282.9" fill="none" stroke="#22644e" stroke-width="2" marker-end="url(#arrow-green)"/>
+  <path d="M393 202.95 L393 244.77 L156 244.77 L156 282.9" fill="none" stroke="#435a70" stroke-width="2" marker-end="url(#arrow-gray)"/>
+  <path d="M470 400.98 L470 473.55" fill="none" stroke="#22644e" stroke-width="2" marker-end="url(#arrow-green)"/>
+  <path d="M610 323.49 L771 323.49 L771 590.4" fill="none" stroke="#435a70" stroke-width="2" marker-end="url(#arrow-gray)"/>
+  <path d="M610 532.59 L701 532.59 L701 590.4" fill="none" stroke="#435a70" stroke-width="2" marker-end="url(#arrow-gray)"/>
+  <path d="M330 361.62 L302 361.62 L302 753.99 L330 753.99" fill="none" stroke="#943e37" stroke-width="2" marker-end="url(#arrow-red)"/>
+  <path d="M470 586.71 L470 701.1" fill="none" stroke="#943e37" stroke-width="2" marker-end="url(#arrow-red)"/>
+  <path d="M771 694.95 L771 753.99 L610 753.99" fill="none" stroke="#943e37" stroke-width="2" marker-end="url(#arrow-red)"/>
+  <text x="485" y="76.26" font-family="system-ui, -apple-system, sans-serif" font-size="15" font-weight="650" text-anchor="start" fill="#214f82">Recipient submits a request</text>
+  <text x="486" y="250.92" font-family="system-ui, -apple-system, sans-serif" font-size="15" font-weight="650" text-anchor="start" fill="#22644e">Owner approves</text>
+  <rect x="189.5" y="215.25" width="119" height="27.06" rx="4" fill="#ffffff" stroke="none" stroke-width="1.5"/>
+  <text x="249" y="233.7" font-family="system-ui, -apple-system, sans-serif" font-size="15" font-weight="650" text-anchor="middle" fill="#435a70">Owner rejects</text>
+  <text x="486" y="431.73" font-family="system-ui, -apple-system, sans-serif" font-size="15" font-weight="650" text-anchor="start" fill="#22644e">Recipient accepts</text>
+  <text x="486" y="453.87" font-family="system-ui, -apple-system, sans-serif" font-size="15" font-weight="650" text-anchor="start" fill="#22644e">before expiry</text>
+  <text x="783" y="432.96" font-family="system-ui, -apple-system, sans-serif" font-size="15" font-weight="650" text-anchor="start" fill="#435a70">Expiry reached</text>
+  <rect x="616.5" y="499.38" width="127" height="27.06" rx="4" fill="#ffffff" stroke="none" stroke-width="1.5"/>
+  <text x="680" y="517.83" font-family="system-ui, -apple-system, sans-serif" font-size="15" font-weight="650" text-anchor="middle" fill="#435a70">Expiry reached</text>
+  <text x="220" y="525.21" font-family="system-ui, -apple-system, sans-serif" font-size="15" font-weight="650" text-anchor="middle" fill="#943e37">Owner revokes</text>
+  <text x="220" y="549.81" font-family="system-ui, -apple-system, sans-serif" font-size="15" font-weight="650" text-anchor="middle" fill="#943e37">before acceptance</text>
+  <text x="486" y="646.98" font-family="system-ui, -apple-system, sans-serif" font-size="15" font-weight="650" text-anchor="start" fill="#943e37">Owner revokes</text>
+  <rect x="648.5" y="720.78" width="119" height="27.06" rx="4" fill="#ffffff" stroke="none" stroke-width="1.5"/>
+  <text x="708" y="739.23" font-family="system-ui, -apple-system, sans-serif" font-size="15" font-weight="650" text-anchor="middle" fill="#943e37">Owner revokes</text>
+</svg>
